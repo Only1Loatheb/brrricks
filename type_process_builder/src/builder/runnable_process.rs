@@ -13,8 +13,9 @@ impl<UnderlyingProcess: FinalizedProcess> RunnableProcess<UnderlyingProcess> {
   pub async fn start_run(
     &self,
     entry_consumes: UnderlyingProcess::EntryConsumes,
+    back_token: Option<BackToken>,
   ) -> StartRunResult<UnderlyingProcess::Messages, UnderlyingProcess::Errors> {
-    self.finalized_process.run_from_entry(entry_consumes, None).await
+    self.finalized_process.run_from_entry(entry_consumes, back_token).await
   }
 
   pub async fn resume_run(

@@ -584,7 +584,7 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
       operator,
       ShortcodeString(shortcode_string.clone())
     ));
-    let run_result = self.process.start_run(entry_consumes).await;
+    let run_result = self.process.start_run(entry_consumes, None).await;
     match run_result {
       Ok(StartRunOutcome::Yield(message, session_context, current_run_yielded_at, form_context)) => {
         let yielded_step = current_run_yielded_at.0;
