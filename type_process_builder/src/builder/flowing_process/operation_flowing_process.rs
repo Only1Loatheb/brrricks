@@ -2,7 +2,7 @@ use crate::builder::IntoProcessError;
 use crate::builder::flowing_process::sealed;
 use crate::builder::{
   FlowingProcess, IntermediateRunOutcome, IntermediateRunResult, IntermediateStartOutcome, IntermediateStartResult,
-  ParamList, PreviousRunYieldedAt, StepIndex,
+  PreviousRunYieldedAt, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
 use crate::param_list::borrow_just::BorrowJust;
@@ -35,7 +35,7 @@ impl<
     ErrorUnionIndices,
   >
 where
-  OperationStep::Produces: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
+  OperationStep::Produces: Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
   OperationStep::Error: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
   for<'a> &'a ProcessBefore::Produces:
     BorrowJust<'a, OperationStep::Consumes, ProcessBeforeProducesToLastStepConsumesIndices>,
@@ -103,7 +103,7 @@ impl<
     ErrorUnionIndices,
   >
 where
-  OperationStep::Produces: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
+  OperationStep::Produces: Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
   OperationStep::Error: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
   for<'a> &'a ProcessBefore::Produces:
     BorrowJust<'a, OperationStep::Consumes, ProcessBeforeProducesToLastStepConsumesIndices>,

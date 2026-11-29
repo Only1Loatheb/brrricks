@@ -94,10 +94,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
     Self,
     ThisCase,
     ErrorUnionIndices,
-  >
-  where
-    Self::SplitterProducesForFirstCase: Concat<Self::ProcessBeforeSplitProduces>,
-  {
+  > {
     FirstCaseOfFinalizedSplitProcess {
       split_process_before: self,
       case_index: WILL_BE_RENUMBERED,
@@ -133,10 +130,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
     Self,
     ThisCase,
     ErrorUnionIndices,
-  >
-  where
-    Self::SplitterProducesForFirstCase: Concat<Self::ProcessBeforeSplitProduces>,
-  {
+  > {
     FirstCaseOfFlowingSplitProcess {
       split_process_before: self,
       case_index: WILL_BE_RENUMBERED,

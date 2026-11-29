@@ -154,7 +154,6 @@ impl<
   >
 where
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   type EntryConsumes = ProcessBefore::EntryConsumes;
@@ -271,7 +270,6 @@ impl<
   >
 where
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   async fn continue_run(

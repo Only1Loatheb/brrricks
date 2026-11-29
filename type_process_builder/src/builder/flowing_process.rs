@@ -72,7 +72,7 @@ pub trait FlowingProcess: sealed::FlowingProcess {
     Errors = <OperationStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
   >
   where
-    OperationStep::Produces: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
+    OperationStep::Produces: Concat<Self::Produces> + Concat<Self::EverProduced>,
     OperationStep::Error: CoprodUnion<Self::Errors, ErrorUnionIndices>,
     for<'a> &'a Self::Produces: BorrowJust<'a, OperationStep::Consumes, ProcessBeforeProducesToLastStepConsumesIndices>,
   {
@@ -144,7 +144,7 @@ pub trait FlowingProcess: sealed::FlowingProcess {
     Errors = <FormStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
   >
   where
-    FormStep::Produces: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
+    FormStep::Produces: Concat<Self::Produces> + Concat<Self::EverProduced>,
     FormStep::Error: CoprodUnion<Self::Errors, ErrorUnionIndices>,
     for<'a> &'a Self::Produces:
       BorrowJust<'a, FormStep::CreateFormConsumes, ProcessBeforeProducesToCreateFormConsumesIndices>,

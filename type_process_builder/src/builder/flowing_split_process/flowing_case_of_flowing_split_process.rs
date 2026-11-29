@@ -66,7 +66,6 @@ impl<
   >
 where
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   pub fn case_end<
@@ -175,7 +174,6 @@ where
   ThisCase::Produces:
     Extract<<ProcessBefore::EveryFlowingCaseProduces as Intersect<ThisCase::Produces>>::Intersection, Indices>,
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   type EntryConsumes = ProcessBefore::EntryConsumes;
@@ -311,7 +309,6 @@ where
   ThisCase::Produces:
     Extract<<ProcessBefore::EveryFlowingCaseProduces as Intersect<ThisCase::Produces>>::Intersection, Indices>,
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   async fn continue_run(
@@ -374,7 +371,6 @@ where
   ThisCase::Produces:
     Extract<<ProcessBefore::EveryFlowingCaseProduces as Intersect<ThisCase::Produces>>::Intersection, Indices>,
   ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  <ThisCase::EverProduced as Union<ProcessBefore::EverProduced>>::Union: ParamList,
   ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
 {
   type EntryConsumes = ProcessBefore::EntryConsumes;
