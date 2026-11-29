@@ -37,7 +37,6 @@ pub struct CurrentRunYieldedAt(pub StepIndex);
 pub(crate) const WILL_BE_RENUMBERED: StepIndex = StepIndex::MAX;
 
 pub type FormContext = Vec<u8>;
-pub type MaybeFormContext = Option<FormContext>;
 
 pub(crate) use sealed::*;
 
@@ -259,22 +258,26 @@ pub(crate) mod sealed {
     >,
     ProcessError<StepErrors>,
   >;
+}
 
-  #[derive(Debug, PartialEq, Eq)]
-  pub enum StartRunOutcome<Messages: ProcessMessages> {
-    Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
-    Finish(Messages::FinalMessage),
-  }
+/// Outcome of a [`RunnableProcess::start_run`] call.
+#[must_use]
+#[derive(Debug, PartialEq, Eq)]
+pub enum StartRunOutcome<Messages: ProcessMessages> {
+  /// Process paused at a form step; persist the returned context/step and present the form message.
+  Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+  /// Process completed with a final message.
+  Finish(Messages::FinalMessage),
+}
 
-  pub type StartRunResult<Messages, StepErrors> = Result<StartRunOutcome<Messages>, ProcessError<StepErrors>>;
+pub type StartRunResult<Messages, StepErrors> = Result<StartRunOutcome<Messages>, ProcessError<StepErrors>>;
 
-  impl<Messages: ProcessMessages> From<StartRunOutcome<Messages>> for super::RunOutcome<Messages> {
-    #[inline(always)]
-    fn from(outcome: StartRunOutcome<Messages>) -> Self {
-      match outcome {
-        StartRunOutcome::Yield(a, b, c, d) => Self::Yield(a, b, c, d),
-        StartRunOutcome::Finish(a) => Self::Finish(a),
-      }
+impl<Messages: ProcessMessages> From<StartRunOutcome<Messages>> for RunOutcome<Messages> {
+  #[inline(always)]
+  fn from(outcome: StartRunOutcome<Messages>) -> Self {
+    match outcome {
+      StartRunOutcome::Yield(a, b, c, d) => Self::Yield(a, b, c, d),
+      StartRunOutcome::Finish(a) => Self::Finish(a),
     }
   }
 }

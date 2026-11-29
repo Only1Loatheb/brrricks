@@ -1,5 +1,6 @@
+use crate::MaybeFormContext;
 use sqlx::{Executor, PgPool, Row};
-use type_process_builder::builder::{FinalizedProcess, MaybeFormContext, RunnableProcess, SessionContext};
+use type_process_builder::builder::{FinalizedProcess, RunnableProcess, SessionContext};
 use uuid::Uuid;
 
 pub async fn create_session_context_table<Process: FinalizedProcess>(

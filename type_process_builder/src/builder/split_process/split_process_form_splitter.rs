@@ -94,7 +94,7 @@ where
         .into_process_err()?;
       match process_before_output {
         IntermediateRunOutcome::Continue(process_before_split_produced) => {
-          self.continue_run(process_before_split_produced, back_token).await.map(Into::into)
+          self.continue_run(process_before_split_produced, None, back_token).await.map(Into::into)
         },
         IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
@@ -107,9 +107,7 @@ where
       let process_before_split_produced =
         ProcessBefore::Produces::deserialize_param_list(previous_run_produced).into_process_err()?;
       let last_step_consumes =
-        <&ProcessBefore::Produces as BorrowJust<'_, SplitterStep::ValidateInputConsumes, _>>::borrow_just(
-          &process_before_split_produced,
-        );
+        BorrowJust::<SplitterStep::ValidateInputConsumes, _>::borrow_just(&process_before_split_produced);
       let context: SplitterStep::Context = postcard::from_bytes(form_context).into_process_err()?;
       match self.splitter.handle_input(last_step_consumes, user_input, context, back_token).await.into_process_err()? {
         InputValidation::Successful(splitter_produces) => {
@@ -131,7 +129,7 @@ where
     } else {
       let process_before_split_produced =
         ProcessBefore::Produces::deserialize_param_list(previous_run_produced).into_process_err()?;
-      self.continue_run(process_before_split_produced, back_token).await.map(Into::into)
+      self.continue_run(process_before_split_produced, Some(previous_run_produced), back_token).await.map(Into::into)
     }
   }
 
@@ -149,7 +147,7 @@ where
       self.process_before.run_from_entry(entry_consumes, back_token).await.into_process_err()?;
     match process_before_output {
       IntermediateStartOutcome::Continue(process_before_split_produced) => {
-        self.continue_run(process_before_split_produced, back_token).await
+        self.continue_run(process_before_split_produced, None, back_token).await
       },
       IntermediateStartOutcome::Yield(a, b, c, d) => Ok(IntermediateFinalizedSplitStartOutcome::Yield(a, b, c, d)),
       IntermediateStartOutcome::Finish(a) => Ok(IntermediateFinalizedSplitStartOutcome::Finish(a)),
@@ -196,6 +194,7 @@ where
   async fn continue_run(
     &self,
     process_before_split_produced: ProcessBefore::Produces,
+    existing_session_context: Option<&[u8]>,
     back_token: Option<BackToken>,
   ) -> IntermediateFinalizedSplitStartResult<
     ProcessBefore::Produces,
@@ -204,14 +203,16 @@ where
     <Self as sealed::SplitProcess<SplitterProducesForOtherCases>>::Errors,
   > {
     let splitter_step_consumes =
-      <&ProcessBefore::Produces as BorrowJust<'_, SplitterStep::CreateFormConsumes, _>>::borrow_just(
-        &process_before_split_produced,
-      );
+      BorrowJust::<SplitterStep::CreateFormConsumes, _>::borrow_just(&process_before_split_produced);
     let FormWithContext(form, form_context) =
       self.splitter.create_form(splitter_step_consumes, back_token).await.into_process_err()?;
+    let session_context = match existing_session_context {
+      Some(bytes) => bytes.to_vec(),
+      None => process_before_split_produced.serialize_param_list().into_process_err()?,
+    };
     Ok(IntermediateFinalizedSplitStartOutcome::Yield(
       form,
-      process_before_split_produced.serialize_param_list().into_process_err()?,
+      session_context,
       CurrentRunYieldedAt(self.step_index),
       postcard::to_allocvec(&form_context).into_process_err()?,
     ))

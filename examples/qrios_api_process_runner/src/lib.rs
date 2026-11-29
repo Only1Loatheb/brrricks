@@ -24,12 +24,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 use type_process_builder::builder::{
-  CurrentRunYieldedAt, FinalizedProcess, MaybeFormContext, PreviousRunYieldedAt, RunOutcome, RunnableProcess,
-  SessionContext,
+  CurrentRunYieldedAt, FinalizedProcess, FormContext, PreviousRunYieldedAt, RunOutcome, RunnableProcess,
+  SessionContext, StartRunOutcome,
 };
 use type_process_builder::step::{BackToken, ProcessMessages};
 use type_process_builder::{HList, hlist};
 use uuid::Uuid;
+
+pub(crate) type MaybeFormContext = Option<FormContext>;
 
 pub struct Message(pub String);
 
@@ -584,7 +586,7 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
     ));
     let run_result = self.process.start_run(entry_consumes).await;
     match run_result {
-      Ok(RunOutcome::Yield(message, session_context, current_run_yielded_at, form_context)) => {
+      Ok(StartRunOutcome::Yield(message, session_context, current_run_yielded_at, form_context)) => {
         let yielded_step = current_run_yielded_at.0;
         self
           .db_create_session_context(session_id, current_run_yielded_at, false, Some(form_context), session_context)
@@ -595,13 +597,9 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
           UssdView::InputView(InputView { message: message.0, voice_settings: None, r_type: "InputView".into() }),
         ))
       },
-      Ok(RunOutcome::RetryUserInput(..)) => {
-        unreachable!("We haven't prompted user for input yet")
-      },
-      Ok(RunOutcome::Finish(message)) => {
+      Ok(StartRunOutcome::Finish(message)) => {
         Ok((0, UssdView::InfoView(InfoView { message: message.0, r_type: "InfoView".into() })))
       },
-      Ok(RunOutcome::Back) => Err(()),
       Err(e) => {
         tracing::error!("New session failed: {:?}", e);
         Err(())

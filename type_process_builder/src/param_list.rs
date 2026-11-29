@@ -103,12 +103,8 @@ pub trait ParamList: sealed::ParamList + HList + Serialize + DeserializeOwned + 
 
 impl sealed::ParamList for HNil {
   #[inline(always)]
-  fn deserialize_param_list(session_context: &[u8]) -> Result<Self, SerializationError> {
-    if session_context.is_empty() {
-      Ok(HNil)
-    } else {
-      postcard::from_bytes(session_context).map_err(SerializationError::from_postcard)
-    }
+  fn deserialize_param_list(_session_context: &[u8]) -> Result<Self, SerializationError> {
+    Ok(HNil)
   }
 }
 

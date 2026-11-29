@@ -1073,7 +1073,7 @@ async fn test_runnable_process_metadata() {
     .start_run(hlist!(EntryParam(Msisdn(2_340_000_000_000), Operator::MTN, ShortcodeString("*123#".to_string()))))
     .await
     .unwrap();
-  assert!(matches!(outcome, RunOutcome::Finish(msg) if msg == "Empty good bye"));
+  assert!(matches!(outcome, StartRunOutcome::Finish(msg) if msg == "Empty good bye"));
 }
 
 #[tokio::test]
@@ -3258,13 +3258,13 @@ async fn test_start_run_outcomes() {
   let p_form_yield =
     ExtractMsisdnOperatorAndShortcodeString.show(OneInputRetryForm).show(NoOpForm).end(FinalNoConsumes).build("", 0);
   assert!(
-    matches!(p_form_yield.start_run(entry_param()).await.unwrap(), RunOutcome::Yield(msg, ..) if msg == "This will be discarded")
+    matches!(p_form_yield.start_run(entry_param()).await.unwrap(), StartRunOutcome::Yield(msg, ..) if msg == "This will be discarded")
   );
 
   let p_form_finish =
     ExtractMsisdnOperatorAndShortcodeString.then(FinishEarlyOperation).show(NoOpForm).end(FinalNoConsumes).build("", 0);
   assert!(
-    matches!(p_form_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_form_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   let p_then_via_yield = ExtractMsisdnOperatorAndShortcodeString
@@ -3273,7 +3273,7 @@ async fn test_start_run_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_then_via_yield.start_run(entry_param()).await.unwrap(), RunOutcome::Yield(msg, ..) if msg == "Straight to trash")
+    matches!(p_then_via_yield.start_run(entry_param()).await.unwrap(), StartRunOutcome::Yield(msg, ..) if msg == "Straight to trash")
   );
 
   let p_then_via_finish = ExtractMsisdnOperatorAndShortcodeString
@@ -3282,13 +3282,13 @@ async fn test_start_run_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_then_via_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_then_via_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   let p_then_end_yield =
     ExtractMsisdnOperatorAndShortcodeString.show(NoOpForm).then_end(reusable_end_no_consumes()).build("", 0);
   assert!(
-    matches!(p_then_end_yield.start_run(entry_param()).await.unwrap(), RunOutcome::Yield(msg, ..) if msg == "Straight to trash")
+    matches!(p_then_end_yield.start_run(entry_param()).await.unwrap(), StartRunOutcome::Yield(msg, ..) if msg == "Straight to trash")
   );
 
   let p_then_end_finish = ExtractMsisdnOperatorAndShortcodeString
@@ -3296,7 +3296,7 @@ async fn test_start_run_outcomes() {
     .then_end(reusable_end_no_consumes())
     .build("", 0);
   assert!(
-    matches!(p_then_end_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_then_end_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   let p_form_splitter_finish = ExtractMsisdnOperatorAndShortcodeString
@@ -3306,7 +3306,7 @@ async fn test_start_run_outcomes() {
     .case_end(Case2, |x| x.end(FinalNoConsumes))
     .build("", 0);
   assert!(
-    matches!(p_form_splitter_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_form_splitter_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   let p_splitter_finish = ExtractMsisdnOperatorAndShortcodeString
@@ -3317,7 +3317,7 @@ async fn test_start_run_outcomes() {
     .case_end(Case2, |x| x.end(FinalNoConsumes))
     .build("", 0);
   assert!(
-    matches!(p_splitter_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_splitter_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 }
 
@@ -3474,7 +3474,7 @@ async fn test_flowing_split_start_run_and_back_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_all_flowing_sync.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Empty good bye")
+    matches!(p_all_flowing_sync.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Empty good bye")
   );
 
   // 3-case all-flowing split: process_before Finish via start_run
@@ -3488,7 +3488,7 @@ async fn test_flowing_split_start_run_and_back_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_all_flowing_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_all_flowing_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   // 3-case mixed split (case_via -> case_end -> case_end): Case1 sync Continue via start_run
@@ -3501,7 +3501,7 @@ async fn test_flowing_split_start_run_and_back_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_mixed_sync.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Empty good bye")
+    matches!(p_mixed_sync.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Empty good bye")
   );
 
   // 3-case mixed split (case_via -> case_end -> case_end): process_before Finish via start_run
@@ -3515,7 +3515,7 @@ async fn test_flowing_split_start_run_and_back_outcomes() {
     .end(FinalNoConsumes)
     .build("", 0);
   assert!(
-    matches!(p_mixed_finish.start_run(entry_param()).await.unwrap(), RunOutcome::Finish(msg) if msg == "Operation finished")
+    matches!(p_mixed_finish.start_run(entry_param()).await.unwrap(), StartRunOutcome::Finish(msg) if msg == "Operation finished")
   );
 
   // 3-case mixed split (case_via -> case_end -> case_end): Back from Case1 during resume_run

@@ -1,5 +1,5 @@
 use crate::builder::finalized_process::FinalizedProcess;
-use crate::builder::{PreviousRunYieldedAt, RunResult};
+use crate::builder::{PreviousRunYieldedAt, RunResult, StartRunResult};
 use crate::step::BackToken;
 
 #[must_use]
@@ -13,8 +13,8 @@ impl<UnderlyingProcess: FinalizedProcess> RunnableProcess<UnderlyingProcess> {
   pub async fn start_run(
     &self,
     entry_consumes: UnderlyingProcess::EntryConsumes,
-  ) -> RunResult<UnderlyingProcess::Messages, UnderlyingProcess::Errors> {
-    self.finalized_process.run_from_entry(entry_consumes, None).await.map(Into::into)
+  ) -> StartRunResult<UnderlyingProcess::Messages, UnderlyingProcess::Errors> {
+    self.finalized_process.run_from_entry(entry_consumes, None).await
   }
 
   pub async fn resume_run(
