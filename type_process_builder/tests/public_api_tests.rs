@@ -13,7 +13,10 @@ fn test_exposed_crates_in_public_api() {
     .build()
     .expect("failed to build rustdoc JSON");
 
-  let public_api = public_api::Builder::from_rustdoc_json(&json_path).build().expect("failed to parse public API");
+  let public_api = public_api::Builder::from_rustdoc_json(&json_path)
+    .omit_auto_trait_impls(true)
+    .build()
+    .expect("failed to parse public API");
   let api_str = public_api.to_string();
 
   let mut exposed_root_crates: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();

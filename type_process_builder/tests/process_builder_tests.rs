@@ -3063,16 +3063,6 @@ fn reusable_retry_and_produce_case2() -> impl FlowingProcess<
   entry::<HNil, Messages>().show(OneInputRetryForm).then(ProduceOnlyCase2Param)
 }
 
-fn reusable_back_inspection() -> impl FlowingProcess<
-  EntryConsumes = HNil,
-  Messages = Messages,
-  Produces = HList![Case2Param, Case1Param],
-  EverProduced = HList![Case2Param, Case1Param],
-  Errors = LibraryErrors,
-> {
-  entry::<HNil, Messages>().show(BackTokenInspectionForm1).show(BackTokenInspectionForm2)
-}
-
 fn reusable_retry_and_end_case2() -> impl FinalizedProcess<
   EntryConsumes = HList![Case2Param],
   Messages = Messages,
@@ -3114,6 +3104,16 @@ async fn test_then_via_form_retry_and_param_forwarding() {
 
 #[tokio::test]
 async fn test_then_via_back_navigation_and_in_split() {
+  fn reusable_back_inspection() -> impl FlowingProcess<
+    EntryConsumes = HNil,
+    Messages = Messages,
+    Produces = HList![Case2Param, Case1Param],
+    EverProduced = HList![Case2Param, Case1Param],
+    Errors = LibraryErrors,
+  > {
+    entry::<HNil, Messages>().show(BackTokenInspectionForm1).show(BackTokenInspectionForm2)
+  }
+
   let process = ExtractMsisdnOperatorAndShortcodeString
     .show(ChooseCaseForm)
     .split(SplitByThreeCaseOption)
