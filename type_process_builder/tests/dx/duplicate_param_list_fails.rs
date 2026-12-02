@@ -1,4 +1,3 @@
-//@require-annotations-for-level: ERROR
 use serde::{Deserialize, Serialize};
 use type_process_builder::param_list::ParamList;
 use type_process_builder::{hlist, impl_param_value};

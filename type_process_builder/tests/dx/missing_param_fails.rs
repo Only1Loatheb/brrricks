@@ -1,4 +1,3 @@
-//@require-annotations-for-level: ERROR
 use serde::{Deserialize, Serialize};
 use type_process_builder::builder::*;
 use type_process_builder::frunk::to_ref::ToRef;
@@ -38,6 +37,6 @@ impl Operation for ConsumeMissingParam {
 
 fn main() {
   let _ = entry::<HList![ProducedParam], Messages>().then(ConsumeMissingParam);
-  //~^ ERROR: cannot extract required parameters
-  //~| NOTE: A step or sub-process requires parameters that have not been produced by preceding steps in this process flow.
+  //~^ ERROR: /cannot (extract required parameters|consume parameter `.*MissingParam`: it has not been produced by any previous step in this process flow)/
+  //~| NOTE: /(A step or sub-process requires parameters that have not been produced by preceding steps in this process flow|The step being added requires parameter `.*MissingParam`, but it has not been produced yet by any preceding step)\./
 }

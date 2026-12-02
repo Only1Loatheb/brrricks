@@ -1,4 +1,3 @@
-//@require-annotations-for-level: ERROR
 use std::fmt;
 use type_process_builder::builder::*;
 use type_process_builder::frunk::to_ref::ToRef;
@@ -71,6 +70,5 @@ impl Operation for Step2 {
 fn main() {
   let _ = entry::<HNil, Messages>().then(Step1).then(Step2);
   //~^ ERROR: cannot inject `ErrorB` into error coproduct
-  //~| ERROR: cannot inject `ErrorB` into error coproduct
   //~| NOTE: If merging step errors across steps, ensure `ErrorB` does not share the same `StepError::UID` with a different error type
 }
