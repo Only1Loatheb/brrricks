@@ -111,10 +111,7 @@ where
       let context: SplitterStep::Context = postcard::from_bytes(form_context).into_process_err()?;
       match self.splitter.handle_input(last_step_consumes, user_input, context, back_token).await.into_process_err()? {
         InputValidation::Successful(splitter_produces) => {
-          let splitter_produces_to_other_cases = match splitter_produces {
-            Coproduct::Inl(a) => Coproduct::Inl(a.1),
-            Coproduct::Inr(b) => Coproduct::Inr(b),
-          };
+          let splitter_produces_to_other_cases = splitter_produces.untag_head();
           Ok(IntermediateFinalizedSplitOutcome::GoToCase {
             process_before_split_produced,
             splitter_produces_to_other_cases,

@@ -149,10 +149,7 @@ where
   > {
     let splitter_step_consumes = (&process_before_split_produced).borrow_just();
     let splitter_produces_to_other_cases =
-      match self.splitter.handle(splitter_step_consumes).await.into_process_err()? {
-        Coproduct::Inl(a) => Coproduct::Inl(a.1),
-        Coproduct::Inr(b) => Coproduct::Inr(b),
-      };
+      self.splitter.handle(splitter_step_consumes).await.into_process_err()?.untag_head();
     Ok(IntermediateFinalizedSplitStartOutcome::GoToCase {
       process_before_split_produced,
       splitter_produces_to_other_cases,

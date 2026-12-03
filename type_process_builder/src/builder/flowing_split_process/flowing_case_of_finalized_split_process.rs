@@ -194,13 +194,10 @@ where
         IntermediateFinalizedSplitOutcome::GoToCase {
           process_before_split_produced,
           splitter_produces_to_other_cases,
-        } => {
-          let produced = match splitter_produces_to_other_cases {
-            Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-            Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-          };
-          self.continue_run(process_before_split_produced, produced, back_token).await.map(Into::into)
-        },
+        } => self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
+          .map(Into::into),
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
         IntermediateFinalizedSplitOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateFinalizedSplitOutcome::RetryUserInput(a, b) => {
@@ -242,11 +239,9 @@ where
         process_before_split_produced,
         splitter_produces_to_other_cases,
       } => {
-        let produced = match splitter_produces_to_other_cases {
-          Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-          Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-        };
-        self.continue_run(process_before_split_produced, produced, back_token).await
+        self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
       },
       IntermediateFinalizedSplitStartOutcome::Yield(a, b, c, d) => {
         Ok(IntermediateFlowingSplitStartOutcome::Yield(a, b, c, d))
@@ -368,13 +363,7 @@ where
         } => match splitter_produces_to_other_cases {
           Coproduct::Inl((_pd, produces_to_this_case)) => {
             let this_case_consumes = produces_to_this_case.concat(process_before_split_produced);
-            match self.this_case.run_from_entry(this_case_consumes, back_token).await.into_process_err()? {
-              IntermediateStartOutcome::Continue(this_case_produced) => {
-                Ok(IntermediateRunOutcome::Continue(this_case_produced))
-              },
-              IntermediateStartOutcome::Yield(a, b, c, d) => Ok(IntermediateRunOutcome::Yield(a, b, c, d)),
-              IntermediateStartOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
-            }
+            self.this_case.run_from_entry(this_case_consumes, back_token).await.into_process_err().map(Into::into)
           },
           Coproduct::Inr(c_nil) => match c_nil {},
         },
@@ -384,18 +373,11 @@ where
         IntermediateFinalizedSplitOutcome::Back => Ok(IntermediateRunOutcome::Back),
       }
     } else {
-      match self
+      self
         .this_case
         .resume_run(previous_run_produced, previous_run_yielded_at, user_input, form_context, back_token)
         .await
-        .into_process_err()?
-      {
-        IntermediateRunOutcome::Continue(a) => Ok(IntermediateRunOutcome::Continue(a)),
-        IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateRunOutcome::Yield(a, b, c, d)),
-        IntermediateRunOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
-        IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateRunOutcome::RetryUserInput(a, b)),
-        IntermediateRunOutcome::Back => Ok(IntermediateRunOutcome::Back),
-      }
+        .into_process_err()
     }
   }
 

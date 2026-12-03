@@ -52,6 +52,17 @@ impl<Head, Tail> Coproduct<Head, Tail> {
   }
 }
 
+impl<Tag, Head, Tail> Coproduct<(Tag, Head), Tail> {
+  /// Drops the tag of the head variant.
+  #[inline(always)]
+  pub(crate) fn untag_head(self) -> Coproduct<Head, Tail> {
+    match self {
+      Coproduct::Inl((_, head)) => Coproduct::Inl(head),
+      Coproduct::Inr(tail) => Coproduct::Inr(tail),
+    }
+  }
+}
+
 /// Type macro for creating `Coproduct` type signatures.
 #[macro_export]
 macro_rules! Coprod {

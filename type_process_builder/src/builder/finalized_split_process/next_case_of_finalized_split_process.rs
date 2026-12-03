@@ -184,13 +184,10 @@ where
         IntermediateFinalizedSplitOutcome::GoToCase {
           process_before_split_produced,
           splitter_produces_to_other_cases,
-        } => {
-          let produced = match splitter_produces_to_other_cases {
-            Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-            Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-          };
-          self.continue_run(process_before_split_produced, produced, back_token).await.map(Into::into)
-        },
+        } => self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
+          .map(Into::into),
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => {
           Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d))
         },
@@ -232,11 +229,9 @@ where
         process_before_split_produced,
         splitter_produces_to_other_cases,
       } => {
-        let produced = match splitter_produces_to_other_cases {
-          Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-          Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-        };
-        self.continue_run(process_before_split_produced, produced, back_token).await
+        self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
       },
       IntermediateFinalizedSplitStartOutcome::Yield(a, b, c, d) => {
         Ok(IntermediateFinalizedSplitStartOutcome::Yield(a, b, c, d))
@@ -365,17 +360,11 @@ where
         IntermediateFinalizedSplitOutcome::Back => Ok(RunOutcome::Back),
       }
     } else {
-      match self
+      self
         .this_case
         .resume_run(previous_run_produced, previous_run_yielded_at, user_input, form_context, back_token)
         .await
-        .into_process_err()?
-      {
-        RunOutcome::Yield(a, b, c, d) => Ok(RunOutcome::Yield(a, b, c, d)),
-        RunOutcome::Finish(a) => Ok(RunOutcome::Finish(a)),
-        RunOutcome::RetryUserInput(a, b) => Ok(RunOutcome::RetryUserInput(a, b)),
-        RunOutcome::Back => Ok(RunOutcome::Back),
-      }
+        .into_process_err()
     }
   }
 

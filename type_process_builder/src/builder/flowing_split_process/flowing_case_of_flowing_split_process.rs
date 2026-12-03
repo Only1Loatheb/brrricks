@@ -211,13 +211,10 @@ where
         IntermediateFlowingSplitOutcome::GoToCase {
           process_before_split_produced,
           splitter_produces_to_other_cases,
-        } => {
-          let produced = match splitter_produces_to_other_cases {
-            Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-            Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-          };
-          self.continue_run(process_before_split_produced, produced, back_token).await.map(Into::into)
-        },
+        } => self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
+          .map(Into::into),
         IntermediateFlowingSplitOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
         IntermediateFlowingSplitOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateFlowingSplitOutcome::RetryUserInput(a, b) => {
@@ -262,11 +259,9 @@ where
         process_before_split_produced,
         splitter_produces_to_other_cases,
       } => {
-        let produced = match splitter_produces_to_other_cases {
-          Coproduct::Inl((_pd, params)) => Coproduct::Inl(params),
-          Coproduct::Inr(inr_value) => Coproduct::Inr(inr_value),
-        };
-        self.continue_run(process_before_split_produced, produced, back_token).await
+        self
+          .continue_run(process_before_split_produced, splitter_produces_to_other_cases.untag_head(), back_token)
+          .await
       },
       IntermediateFlowingSplitStartOutcome::Yield(a, b, c, d) => {
         Ok(IntermediateFlowingSplitStartOutcome::Yield(a, b, c, d))
