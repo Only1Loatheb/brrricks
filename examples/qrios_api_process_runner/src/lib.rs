@@ -475,7 +475,7 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
     };
     let session_id = uuid::Uuid::parse_str(&body.session_id).map_err(|_| ())?;
     let visited_form_step: i32 = body.context_data.parse().map_err(|_| ())?;
-    let (form_context, session_context, has_back) =
+    let (form_context, mut session_context, has_back) =
       self.db_get_session_step_context(session_id, visited_form_step).await.map_err(|_| ())?;
     let previous_run_yielded_at = PreviousRunYieldedAt(visited_form_step);
 
@@ -487,37 +487,40 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
         .await
     };
 
-    let mut is_back = false;
     if let Ok(RunOutcome::Back) = run_result {
-      is_back = true;
       let (_target_form_context, target_step, target_session_context, has_back_target) =
         pop_session_step_context_for_back_navigation(&self.pool, &self.process, session_id, visited_form_step)
           .await
           .map_err(|_| ())?;
+      session_context = target_session_context;
       let back_token = has_back_target.then(BackToken::create);
       run_result =
-        self.process.resume_run(&target_session_context, PreviousRunYieldedAt(target_step), "", None, back_token).await;
+        self.process.resume_run(&session_context, PreviousRunYieldedAt(target_step), "", None, back_token).await;
     }
 
     let (ussd_view, yielded_step) = match run_result {
       Ok(RunOutcome::Yield(message, session_context, current_run_yielded_at, form_context)) => {
         let yielded_step = current_run_yielded_at.0;
-        if is_back {
-          self
-            .db_update_session_step_context_for_back_navigation(
-              session_id,
-              yielded_step,
-              Some(form_context),
-              session_context,
-            )
-            .await
-            .map_err(|_| ())?;
-        } else {
-          self
-            .db_create_session_context(session_id, current_run_yielded_at, true, Some(form_context), session_context)
-            .await
-            .map_err(|_| ())?;
-        }
+        self
+          .db_create_session_context(session_id, current_run_yielded_at, true, Some(form_context), session_context)
+          .await
+          .map_err(|_| ())?;
+        (
+          UssdView::InputView(InputView { message: message.0, voice_settings: None, r_type: "InputView".into() }),
+          yielded_step,
+        )
+      },
+      Ok(RunOutcome::YieldBack(message, current_run_yielded_at, form_context)) => {
+        let yielded_step = current_run_yielded_at.0;
+        self
+          .db_update_session_step_context_for_back_navigation(
+            session_id,
+            yielded_step,
+            Some(form_context),
+            session_context,
+          )
+          .await
+          .map_err(|_| ())?;
         (
           UssdView::InputView(InputView { message: message.0, voice_settings: None, r_type: "InputView".into() }),
           yielded_step,

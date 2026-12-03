@@ -194,6 +194,9 @@ where
           .await
           .map(Into::into),
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
+        IntermediateFinalizedSplitOutcome::YieldBack(a, b, c) => {
+          Ok(IntermediateFlowingSplitOutcome::YieldBack(a, b, c))
+        },
         IntermediateFinalizedSplitOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateFinalizedSplitOutcome::RetryUserInput(a, b) => {
           Ok(IntermediateFlowingSplitOutcome::RetryUserInput(a, b))
@@ -209,6 +212,7 @@ where
       {
         IntermediateRunOutcome::Continue(a) => Ok(IntermediateFlowingSplitOutcome::Continue(a)),
         IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
+        IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateFlowingSplitOutcome::YieldBack(a, b, c)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateFlowingSplitOutcome::RetryUserInput(a, b)),
         IntermediateRunOutcome::Back => Ok(IntermediateFlowingSplitOutcome::Back),

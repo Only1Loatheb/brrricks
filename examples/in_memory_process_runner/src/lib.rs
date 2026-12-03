@@ -48,6 +48,10 @@ pub async fn in_memory_process_runner<Messages: ProcessMessages<FinalMessage = S
       }
       Ok(msg)
     },
+    RunOutcome::YieldBack(msg, _yielded_at, context) => {
+      state.form_context = Some(context);
+      Ok(msg)
+    },
     RunOutcome::RetryUserInput(msg, context) => {
       state.form_context = Some(context);
       Ok(msg)

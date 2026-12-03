@@ -70,6 +70,7 @@ pub(crate) mod sealed {
   pub enum IntermediateRunOutcome<Produced: ParamList, Messages: ProcessMessages> {
     Continue(Produced),
     Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+    YieldBack(Messages::FormMessage, CurrentRunYieldedAt, FormContext),
     Finish(Messages::FinalMessage),
     RetryUserInput(Messages::FormMessage, FormContext),
     Back,
@@ -136,6 +137,7 @@ pub(crate) mod sealed {
       splitter_produces_to_other_cases: SplitterProducesForOtherCases,
     },
     Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+    YieldBack(Messages::FormMessage, CurrentRunYieldedAt, FormContext),
     Finish(Messages::FinalMessage),
     RetryUserInput(Messages::FormMessage, FormContext),
     Back,
@@ -238,6 +240,7 @@ pub(crate) mod sealed {
       splitter_produces_to_other_cases: SplitterProducesForOtherCases,
     },
     Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+    YieldBack(Messages::FormMessage, CurrentRunYieldedAt, FormContext),
     Finish(Messages::FinalMessage),
     RetryUserInput(Messages::FormMessage, FormContext),
     Back,
@@ -286,8 +289,10 @@ impl<Messages: ProcessMessages> From<StartRunOutcome<Messages>> for RunOutcome<M
 #[must_use]
 #[derive(Debug, PartialEq, Eq)]
 pub enum RunOutcome<Messages: ProcessMessages> {
-  /// Process paused at a form step; persist the returned context/step and present the form message.
+  /// Process paused at a new form step; persist the returned context/step and present the form message.
   Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+  /// Process paused after navigating back to an already-visited form step whose [`SessionContext`] is unchanged.
+  YieldBack(Messages::FormMessage, CurrentRunYieldedAt, FormContext),
   /// Process completed with a final message.
   Finish(Messages::FinalMessage),
   /// User input was rejected by the current form step; re-prompt with the updated [`FormContext`].

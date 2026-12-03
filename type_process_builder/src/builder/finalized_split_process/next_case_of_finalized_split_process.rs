@@ -191,6 +191,9 @@ where
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => {
           Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d))
         },
+        IntermediateFinalizedSplitOutcome::YieldBack(a, b, c) => {
+          Ok(IntermediateFinalizedSplitOutcome::YieldBack(a, b, c))
+        },
         IntermediateFinalizedSplitOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
         IntermediateFinalizedSplitOutcome::RetryUserInput(a, b) => {
           Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, b))
@@ -205,6 +208,7 @@ where
         .into_process_err()?
       {
         RunOutcome::Yield(a, b, c, d) => Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d)),
+        RunOutcome::YieldBack(a, b, c) => Ok(IntermediateFinalizedSplitOutcome::YieldBack(a, b, c)),
         RunOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
         RunOutcome::RetryUserInput(a, b) => Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, b)),
         RunOutcome::Back => Ok(IntermediateFinalizedSplitOutcome::Back),
@@ -355,6 +359,7 @@ where
           Coproduct::Inr(c_nil) => match c_nil {},
         },
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => Ok(RunOutcome::Yield(a, b, c, d)),
+        IntermediateFinalizedSplitOutcome::YieldBack(a, b, c) => Ok(RunOutcome::YieldBack(a, b, c)),
         IntermediateFinalizedSplitOutcome::Finish(a) => Ok(RunOutcome::Finish(a)),
         IntermediateFinalizedSplitOutcome::RetryUserInput(a, b) => Ok(RunOutcome::RetryUserInput(a, b)),
         IntermediateFinalizedSplitOutcome::Back => Ok(RunOutcome::Back),

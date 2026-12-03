@@ -58,6 +58,7 @@ where
     match outcome {
       IntermediateRunOutcome::Continue(val) => self.continue_run(val).await.map(Into::into),
       IntermediateRunOutcome::Yield(a, b, c, d) => Ok(RunOutcome::Yield(a, b, c, d)),
+      IntermediateRunOutcome::YieldBack(a, b, c) => Ok(RunOutcome::YieldBack(a, b, c)),
       IntermediateRunOutcome::Finish(a) => Ok(RunOutcome::Finish(a)),
       IntermediateRunOutcome::RetryUserInput(a, b) => Ok(RunOutcome::RetryUserInput(a, b)),
       IntermediateRunOutcome::Back => Ok(RunOutcome::Back),

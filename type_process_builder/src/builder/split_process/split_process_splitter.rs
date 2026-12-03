@@ -82,6 +82,7 @@ where
         self.continue_run(process_before_split_produced).await.map(Into::into)
       },
       IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d)),
+      IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateFinalizedSplitOutcome::YieldBack(a, b, c)),
       IntermediateRunOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
       IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, b)),
       IntermediateRunOutcome::Back => Ok(IntermediateFinalizedSplitOutcome::Back),

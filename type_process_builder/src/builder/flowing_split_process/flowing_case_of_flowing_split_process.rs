@@ -216,6 +216,7 @@ where
           .await
           .map(Into::into),
         IntermediateFlowingSplitOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
+        IntermediateFlowingSplitOutcome::YieldBack(a, b, c) => Ok(IntermediateFlowingSplitOutcome::YieldBack(a, b, c)),
         IntermediateFlowingSplitOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateFlowingSplitOutcome::RetryUserInput(a, b) => {
           Ok(IntermediateFlowingSplitOutcome::RetryUserInput(a, b))
@@ -231,6 +232,7 @@ where
       {
         IntermediateRunOutcome::Continue(a) => Ok(IntermediateFlowingSplitOutcome::Continue(a.extract())),
         IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateFlowingSplitOutcome::Yield(a, b, c, d)),
+        IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateFlowingSplitOutcome::YieldBack(a, b, c)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateFlowingSplitOutcome::Finish(a)),
         IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateFlowingSplitOutcome::RetryUserInput(a, b)),
         IntermediateRunOutcome::Back => Ok(IntermediateFlowingSplitOutcome::Back),
@@ -407,6 +409,7 @@ where
           Coproduct::Inr(c_nil) => match c_nil {},
         },
         IntermediateFlowingSplitOutcome::Yield(a, b, c, d) => Ok(IntermediateRunOutcome::Yield(a, b, c, d)),
+        IntermediateFlowingSplitOutcome::YieldBack(a, b, c) => Ok(IntermediateRunOutcome::YieldBack(a, b, c)),
         IntermediateFlowingSplitOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
         IntermediateFlowingSplitOutcome::RetryUserInput(a, b) => Ok(IntermediateRunOutcome::RetryUserInput(a, b)),
         IntermediateFlowingSplitOutcome::Back => Ok(IntermediateRunOutcome::Back),
@@ -420,6 +423,7 @@ where
       {
         IntermediateRunOutcome::Continue(a) => Ok(IntermediateRunOutcome::Continue(a.extract())),
         IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateRunOutcome::Yield(a, b, c, d)),
+        IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateRunOutcome::YieldBack(a, b, c)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
         IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateRunOutcome::RetryUserInput(a, b)),
         IntermediateRunOutcome::Back => Ok(IntermediateRunOutcome::Back),

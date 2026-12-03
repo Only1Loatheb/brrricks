@@ -641,6 +641,7 @@ async fn test_return_error_on_param_missing_from_context(
           .is_some_and(|e| matches!(e, SerializationError::DeserializeUnexpectedEnd))
       }));
     },
+    RunOutcome::YieldBack(_, _, _) => panic!("Unexpected yield back"),
     RunOutcome::RetryUserInput(msg, _context) => {
       assert_eq!(msg, messages[messages_index]);
     },
@@ -3532,6 +3533,75 @@ async fn test_flowing_split_start_run_and_back_outcomes() {
     vec!["*123#", "Choose a case", "1", "Form1 back=true", "0", "Choose a case", "2", "Empty good bye"],
   )
   .await;
+}
+
+#[tokio::test]
+async fn test_resume_run_yield_back_direct() {
+  let entry_param =
+    || hlist!(EntryParam(Msisdn(2_340_000_000_000), Operator::MTN, ShortcodeString("*123#".to_string())));
+  let form_process = ExtractMsisdnOperatorAndShortcodeString.show(NoOpForm).end(FinalNoConsumes).build("", 0);
+  let StartRunOutcome::Yield(msg, ctx, yielded_at, _) = form_process.start_run(entry_param(), None).await.unwrap()
+  else {
+    panic!("expected Yield");
+  };
+  let RunOutcome::YieldBack(back_msg, back_yielded_at, back_form_ctx) =
+    form_process.resume_run(&ctx, PreviousRunYieldedAt(yielded_at.0), "", None, None).await.unwrap()
+  else {
+    panic!("expected YieldBack");
+  };
+  assert_eq!(back_msg, msg);
+  assert_eq!(back_yielded_at, yielded_at);
+  assert!(matches!(
+    form_process.resume_run(&ctx, PreviousRunYieldedAt(back_yielded_at.0), "ok", Some(&back_form_ctx), None).await.unwrap(),
+    RunOutcome::Finish(m) if m == "Empty good bye"
+  ));
+  let form_splitter_process = ExtractMsisdnOperatorAndShortcodeString
+    .show_split(TestFormSplitter)
+    .case_end(Case1, |x| x.end(FinalNoConsumes))
+    .case_end(Case2, |x| x.end(FinalNoConsumes))
+    .build("", 0);
+  let StartRunOutcome::Yield(fs_msg, fs_ctx, fs_yielded_at, _) =
+    form_splitter_process.start_run(entry_param(), None).await.unwrap()
+  else {
+    panic!("expected Yield");
+  };
+  let RunOutcome::YieldBack(fs_back_msg, fs_back_yielded_at, fs_back_form_ctx) =
+    form_splitter_process.resume_run(&fs_ctx, PreviousRunYieldedAt(fs_yielded_at.0), "", None, None).await.unwrap()
+  else {
+    panic!("expected YieldBack");
+  };
+  assert_eq!(fs_back_msg, fs_msg);
+  assert_eq!(fs_back_yielded_at, fs_yielded_at);
+  assert!(matches!(
+    form_splitter_process
+      .resume_run(&fs_ctx, PreviousRunYieldedAt(fs_back_yielded_at.0), "1", Some(&fs_back_form_ctx), None)
+      .await
+      .unwrap(),
+    RunOutcome::Finish(m) if m == "Empty good bye"
+  ));
+  let sub_process = ExtractMsisdnOperatorAndShortcodeString
+    .then_via(entry::<HNil, Messages>().show(NoOpForm))
+    .end(FinalNoConsumes)
+    .build("", 0);
+  let StartRunOutcome::Yield(sub_msg, sub_ctx, sub_yielded_at, _) =
+    sub_process.start_run(entry_param(), None).await.unwrap()
+  else {
+    panic!("expected Yield");
+  };
+  let RunOutcome::YieldBack(sub_back_msg, sub_back_yielded_at, sub_back_form_ctx) =
+    sub_process.resume_run(&sub_ctx, PreviousRunYieldedAt(sub_yielded_at.0), "", None, None).await.unwrap()
+  else {
+    panic!("expected YieldBack");
+  };
+  assert_eq!(sub_back_msg, sub_msg);
+  assert_eq!(sub_back_yielded_at, sub_yielded_at);
+  assert!(matches!(
+    sub_process
+      .resume_run(&sub_ctx, PreviousRunYieldedAt(sub_back_yielded_at.0), "ok", Some(&sub_back_form_ctx), None)
+      .await
+      .unwrap(),
+    RunOutcome::Finish(m) if m == "Empty good bye"
+  ));
 }
 
 #[cfg(test)]

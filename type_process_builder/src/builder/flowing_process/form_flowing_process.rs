@@ -73,9 +73,10 @@ where
         .into_process_err()?;
       match process_before_output {
         IntermediateRunOutcome::Continue(process_before_produces) => {
-          self.continue_run(process_before_produces, None, back_token).await.map(Into::into)
+          self.continue_run(process_before_produces, back_token).await.map(Into::into)
         },
         IntermediateRunOutcome::Yield(a, b, c, d) => Ok(IntermediateRunOutcome::Yield(a, b, c, d)),
+        IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateRunOutcome::YieldBack(a, b, c)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
         IntermediateRunOutcome::RetryUserInput(a, b) => Ok(IntermediateRunOutcome::RetryUserInput(a, b)),
         IntermediateRunOutcome::Back => Ok(IntermediateRunOutcome::Back),
@@ -98,7 +99,8 @@ where
     } else {
       let process_before_produces =
         ProcessBefore::Produces::deserialize_param_list(previous_run_produced).into_process_err()?;
-      self.continue_run(process_before_produces, Some(previous_run_produced), back_token).await.map(Into::into)
+      let (form, form_ctx) = self.create_form_and_context(&process_before_produces, back_token).await?;
+      Ok(IntermediateRunOutcome::YieldBack(form, CurrentRunYieldedAt(self.step_index), form_ctx))
     }
   }
 
@@ -111,7 +113,7 @@ where
       self.process_before.run_from_entry(entry_consumes, back_token).await.into_process_err()?;
     match process_before_output {
       IntermediateStartOutcome::Continue(process_before_produces) => {
-        self.continue_run(process_before_produces, None, back_token).await
+        self.continue_run(process_before_produces, back_token).await
       },
       IntermediateStartOutcome::Yield(a, b, c, d) => Ok(IntermediateStartOutcome::Yield(a, b, c, d)),
       IntermediateStartOutcome::Finish(a) => Ok(IntermediateStartOutcome::Finish(a)),
@@ -147,28 +149,31 @@ where
   for<'a> &'a ProcessBefore::Produces:
     BorrowJust<'a, FormStep::ValidateInputConsumes, ProcessBeforeProducesToValidateInputConsumesIndices>,
 {
+  async fn create_form_and_context(
+    &self,
+    process_before_produces: &ProcessBefore::Produces,
+    back_token: Option<BackToken>,
+  ) -> Result<
+    (<ProcessBefore::Messages as crate::step::ProcessMessages>::FormMessage, crate::builder::FormContext),
+    ProcessError<<Self as sealed::FlowingProcess>::Errors>,
+  > {
+    let last_step_consumes = BorrowJust::<FormStep::CreateFormConsumes, _>::borrow_just(process_before_produces);
+    let FormWithContext(form, form_context) =
+      self.form_step.create_form(last_step_consumes, back_token).await.into_process_err()?;
+    Ok((form, postcard::to_allocvec(&form_context).into_process_err()?))
+  }
+
   async fn continue_run(
     &self,
     process_before_produces: ProcessBefore::Produces,
-    existing_session_context: Option<&[u8]>,
     back_token: Option<BackToken>,
   ) -> IntermediateStartResult<
     <Self as sealed::FlowingProcess>::Produces,
     ProcessBefore::Messages,
     <Self as sealed::FlowingProcess>::Errors,
   > {
-    let last_step_consumes = BorrowJust::<FormStep::CreateFormConsumes, _>::borrow_just(&process_before_produces);
-    let FormWithContext(form, form_context) =
-      self.form_step.create_form(last_step_consumes, back_token).await.into_process_err()?;
-    let session_context = match existing_session_context {
-      Some(bytes) => bytes.to_vec(),
-      None => process_before_produces.serialize_param_list().into_process_err()?,
-    };
-    Ok(IntermediateStartOutcome::Yield(
-      form,
-      session_context,
-      CurrentRunYieldedAt(self.step_index),
-      postcard::to_allocvec(&form_context).into_process_err()?,
-    ))
+    let (form, form_ctx) = self.create_form_and_context(&process_before_produces, back_token).await?;
+    let session_context = process_before_produces.serialize_param_list().into_process_err()?;
+    Ok(IntermediateStartOutcome::Yield(form, session_context, CurrentRunYieldedAt(self.step_index), form_ctx))
   }
 }

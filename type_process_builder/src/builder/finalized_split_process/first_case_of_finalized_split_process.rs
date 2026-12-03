@@ -190,6 +190,9 @@ where
         IntermediateFinalizedSplitOutcome::Yield(a, b, c, d) => {
           Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d))
         },
+        IntermediateFinalizedSplitOutcome::YieldBack(a, b, c) => {
+          Ok(IntermediateFinalizedSplitOutcome::YieldBack(a, b, c))
+        },
         IntermediateFinalizedSplitOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
         IntermediateFinalizedSplitOutcome::RetryUserInput(a, b) => {
           Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, b))
@@ -204,6 +207,7 @@ where
         .into_process_err()?
       {
         RunOutcome::Yield(a, b, c, d) => Ok(IntermediateFinalizedSplitOutcome::Yield(a, b, c, d)),
+        RunOutcome::YieldBack(a, b, c) => Ok(IntermediateFinalizedSplitOutcome::YieldBack(a, b, c)),
         RunOutcome::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
         RunOutcome::RetryUserInput(a, b) => Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, b)),
         RunOutcome::Back => Ok(IntermediateFinalizedSplitOutcome::Back),
