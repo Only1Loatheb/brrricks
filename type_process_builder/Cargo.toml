@@ -13,7 +13,7 @@ exclude = ["examples/", "tests/"]
 
 [features]
 docs = ["dep:simple-mermaid"]
-process-runner-api = []
+create-back-token = []
 
 [package.metadata.docs.rs]
 all-features = true
@@ -29,7 +29,7 @@ typenum = "1.0"
 in_memory_process_runner = { path = "../examples/in_memory_process_runner" }
 thiserror = "2.0"
 tokio = { version = "1.0", features = ["macros", "rt", "rt-multi-thread"] }
-type_process_builder = { path = ".", features = ["docs", "process-runner-api"] }
+type_process_builder = { path = ".", features = ["docs", "create-back-token"] }
 ui_test = "0.30"
 public-api = { version = "0.52", default-features = false }
 rustdoc-json = "0.9"

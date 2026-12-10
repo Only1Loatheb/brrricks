@@ -52,8 +52,8 @@ pub struct BackToken(pub(crate) ());
 impl BackToken {
   /// Creates a [`BackToken`] that enables `InputValidation::Back` in form steps.
   ///
-  /// Intended for process runner crates.
-  #[cfg(feature = "process-runner-api")]
+  /// Intended for crates that drive back-navigation (e.g. process runners).
+  #[cfg(feature = "create-back-token")]
   pub const fn create() -> Self {
     Self(())
   }
