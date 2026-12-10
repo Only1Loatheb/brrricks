@@ -25,7 +25,9 @@ impl HList for HNil {}
 /// [`crate::builder::RunOutcome::Back`] navigation without storing UID for every [`crate::param_list::ParamValue`] in
 /// `SessionContext` or storing `SessionContext` for every form in the session.
 ///
-/// We don't use this property now because we delete items from [`crate::param_list::ParamList`] when merging [`crate::param_list::intersect`].
+/// We don't use this property because:
+/// - merging flowing split branches via [`crate::param_list::intersect`] deletes branch-specific items from [`crate::param_list::ParamList`], and
+/// - `then_via` subprocesses pack `(sub_ctx, outer_remainder)` while paused inside the subprocess and reorder extracted `EntryConsumes` upon completion.
 #[derive(PartialEq, Debug, Eq, Clone, Copy, PartialOrd, Ord, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct HCons<H, T> {
   pub tail: T,
