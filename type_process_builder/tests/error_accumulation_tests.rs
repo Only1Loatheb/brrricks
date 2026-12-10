@@ -487,6 +487,68 @@ async fn test_infallible_process_has_library_errors() {
   assert!(ser_err.source().is_none());
 }
 
+#[tokio::test]
+async fn test_process_error_context_preserves_typing_and_formats() {
+  use type_process_builder::builder::ProcessErrorContext;
+
+  let process = entry::<HNil, Messages>().then(FailOpA(true)).then(FailOpB(false)).end(FailFinal(false)).build("p", 0);
+
+  let err = process
+    .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
+    .await
+    .context("running op_a")
+    .with_context(|| format!("session {}", 42))
+    .unwrap_err();
+
+  assert_eq!(err.contexts(), &["running op_a", "session 42"]);
+  assert_eq!(format!("{err}"), "session 42: running op_a: db error: op_a");
+  let dbg = format!("{err:?}");
+  assert!(dbg.contains("session 42"));
+  assert!(dbg.contains("Caused by:"));
+  assert!(dbg.contains("running op_a"));
+  assert!(dbg.contains("db error: op_a"));
+
+  // Context must not obscure concrete error inspection or extraction
+  assert_eq!(err.downcast_ref::<DbError>(), Some(&DbError("op_a")));
+  let rem = err.downcast::<NetworkError>().unwrap_err();
+  assert_eq!(rem.contexts(), &["running op_a", "session 42"]);
+  let db = rem.downcast::<DbError>().expect("expected DbError after context");
+  assert_eq!(db, DbError("op_a"));
+}
+
+#[tokio::test]
+async fn test_match_process_error_exhaustive_out_of_order_and_partial() {
+  use type_process_builder::builder::{InvalidStepIndexError, SerializationError};
+  use type_process_builder::match_process_error;
+
+  let process = entry::<HNil, Messages>().then(FailOpA(true)).then(FailOpB(false)).end(FailFinal(false)).build("p", 0);
+  let err = process.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await.unwrap_err();
+
+  // Exhaustive match in arbitrary order (DbError before NetworkError, etc.)
+  let msg = match_process_error!(err, {
+    DbError as DbError(inner) => format!("db:{inner}"),
+    InvalidStepIndexError as idx => panic!("unexpected idx: {idx}"),
+    NetworkError as net => panic!("unexpected net: {net}"),
+    SerializationError as ser => panic!("unexpected ser: {ser}"),
+  });
+  assert_eq!(msg, "db:op_a");
+
+  // Partial match with `_ as rem` fallback
+  let process_b =
+    entry::<HNil, Messages>().then(FailOpA(false)).then(FailOpB(true)).end(FailFinal(false)).build("p", 0);
+  let err_b = process_b
+    .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
+    .await
+    .unwrap_err()
+    .context("step_b");
+
+  let handled = match_process_error!(err_b, {
+    DbError as _ => "db".to_string(),
+    _ as remaining => format!("other: {remaining}"),
+  });
+  assert!(handled.starts_with("other: step_b: network error"));
+}
+
 #[cfg(all(test, target_pointer_width = "64"))]
 mod size_asserts {
   use super::ProcessError;

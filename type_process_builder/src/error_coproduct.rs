@@ -131,3 +131,36 @@ impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ErrorCoproduc
 pub trait ContainsError<E: StepError>: ErrorCoproduct {}
 
 impl<E: StepError, C: ErrorCoproduct + CoprodContains<E, IsContained = typenum::B1>> ContainsError<E> for C {}
+
+/// Trait for removing a [`StepError`] `Target` from any position in an [`ErrorCoproduct`],
+/// yielding the remaining [`ErrorCoproduct`] as [`Remainder`](ErrorPlucker::Remainder).
+#[diagnostic::on_unimplemented(
+  message = "cannot handle error `{Target}`: it is not present in `{Self}`",
+  note = "Only error types present in the process's ErrorCoproduct can be matched or plucked."
+)]
+pub trait ErrorPlucker<Target: StepError, Index>: ErrorCoproduct {
+  type Remainder: ErrorCoproduct;
+}
+
+impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ErrorPlucker<Head, crate::Here>
+  for Coproduct<Head, Tail>
+where
+  <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
+{
+  type Remainder = Tail;
+}
+
+impl<
+  Head: StepError,
+  Tail: ErrorCoproduct + CoprodContains<Head> + ErrorPlucker<FromTail, TailIndex>,
+  FromTail: StepError,
+  TailIndex,
+> ErrorPlucker<FromTail, crate::There<TailIndex>> for Coproduct<Head, Tail>
+where
+  <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
+  <Tail as ErrorPlucker<FromTail, TailIndex>>::Remainder: CoprodContains<Head>,
+  <<Tail as ErrorPlucker<FromTail, TailIndex>>::Remainder as CoprodContains<Head>>::IsContained:
+    PreventDuplicateErrorUidInCoproduct<Head>,
+{
+  type Remainder = Coproduct<Head, <Tail as ErrorPlucker<FromTail, TailIndex>>::Remainder>;
+}

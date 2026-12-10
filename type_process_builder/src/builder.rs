@@ -6,7 +6,7 @@ pub(crate) mod process_error;
 pub(crate) mod runnable_process;
 pub(crate) mod split_process;
 
-pub use crate::error_coproduct::{ContainsError, ErrorCoproduct, StepError};
+pub use crate::error_coproduct::{ContainsError, ErrorCoproduct, ErrorPlucker, StepError};
 pub use crate::param_list::{ParamList, ParamValue, SessionContext};
 pub use crate::step::{BackToken, Entry, ProcessMessages, entry};
 pub use finalized_process::FinalizedProcess;
@@ -22,7 +22,9 @@ pub use flowing_split_process::first_case_of_flowing_split_process::FirstCaseOfF
 pub use flowing_split_process::flowing_case_of_finalized_split_process::FlowingCaseOfFinalizedSplitProcess;
 pub use flowing_split_process::flowing_case_of_flowing_split_process::FlowingCaseOfFlowingSplitProcess;
 pub(crate) use process_error::IntoProcessError;
-pub use process_error::{InvalidStepIndexError, LibraryErrors, ProcessError, SerializationError};
+pub use process_error::{
+  InvalidStepIndexError, LibraryErrors, ProcessError, ProcessErrorContext, SerializationError,
+};
 pub use runnable_process::RunnableProcess;
 pub use split_process::SplitProcess;
 
