@@ -107,73 +107,45 @@ impl StepError for InvalidStepIndexError {
 /// Library-level errors injected by [`crate::step::Entry`] and present in every process.
 pub type LibraryErrors = crate::Coprod![SerializationError, InvalidStepIndexError];
 
-struct ProcessErrorInner {
-  inner: anyhow::Error,
-  contexts: Vec<String>,
-}
-
 /// Type-erased, constant-size error returned by process execution, tagged with the
 /// compile-time [`ErrorCoproduct`] `StepErrors` of all possible error types.
 pub struct ProcessError<StepErrors: ErrorCoproduct> {
-  boxed: Box<ProcessErrorInner>,
+  inner: anyhow::Error,
   _marker: PhantomData<StepErrors>,
 }
 
 impl<StepErrors: ErrorCoproduct> Debug for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    if self.boxed.contexts.is_empty() {
-      return Debug::fmt(&self.boxed.inner, f);
-    }
-    let mut rev = self.boxed.contexts.iter().rev();
-    if let Some(outer) = rev.next() {
-      writeln!(f, "{outer}")?;
-    }
-    writeln!(f, "\nCaused by:")?;
-    let mut idx = 0usize;
-    for ctx in rev {
-      writeln!(f, "    {idx}: {ctx}")?;
-      idx += 1;
-    }
-    for cause in self.boxed.inner.chain() {
-      writeln!(f, "    {idx}: {cause}")?;
-      idx += 1;
-    }
-    Ok(())
+    Debug::fmt(&self.inner, f)
   }
 }
 
 impl<StepErrors: ErrorCoproduct> Display for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    for ctx in self.boxed.contexts.iter().rev() {
-      write!(f, "{ctx}: ")?;
-    }
-    Display::fmt(&self.boxed.inner, f)
+    Display::fmt(&self.inner, f)
   }
 }
 
 impl<StepErrors: ErrorCoproduct> Error for ProcessError<StepErrors> {
   fn source(&self) -> Option<&(dyn Error + 'static)> {
-    self.boxed.inner.source()
+    self.inner.source()
   }
 }
 
 impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   #[inline(always)]
   pub(crate) fn from_serialization(err: SerializationError) -> Self {
-    Self { boxed: Box::new(ProcessErrorInner { inner: anyhow::Error::new(err), contexts: Vec::new() }), _marker: PhantomData }
+    Self { inner: anyhow::Error::new(err), _marker: PhantomData }
   }
 
   #[inline(always)]
   pub(crate) fn invalid_step_index(idx: StepIndex) -> Self {
-    Self {
-      boxed: Box::new(ProcessErrorInner { inner: anyhow::Error::new(InvalidStepIndexError(idx)), contexts: Vec::new() }),
-      _marker: PhantomData,
-    }
+    Self { inner: anyhow::Error::new(InvalidStepIndexError(idx)), _marker: PhantomData }
   }
 
   #[inline(always)]
   pub(crate) fn from_concrete<E: StepError>(err: E) -> Self {
-    Self { boxed: Box::new(ProcessErrorInner { inner: anyhow::Error::new(err), contexts: Vec::new() }), _marker: PhantomData }
+    Self { inner: anyhow::Error::new(err), _marker: PhantomData }
   }
 
   #[inline(always)]
@@ -183,29 +155,24 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
 
   #[inline(always)]
   pub(crate) fn widen<NextErrors: ErrorCoproduct>(self) -> ProcessError<NextErrors> {
-    ProcessError { boxed: self.boxed, _marker: PhantomData }
+    ProcessError { inner: self.inner, _marker: PhantomData }
   }
 
-  /// Attaches a human-readable context message to this error without obscuring the underlying
-  /// concrete error type from [`downcast_ref`](Self::downcast_ref), [`downcast`](Self::downcast),
-  /// [`peel`](Self::peel), or [`pluck`](Self::pluck).
+  /// Attaches a human-readable context message using `anyhow`'s native context chain, returning a
+  /// [`ContextualProcessError`] of the same 8-byte size.
+  ///
+  /// Because `anyhow` wraps the root error in a context node, [`ContextualProcessError`] supports
+  /// by-reference inspection ([`ContextualProcessError::downcast_ref`] and
+  /// [`match_process_error_ref!`](crate::match_process_error_ref)) rather than by-value extraction.
   #[must_use]
-  pub fn context<C: Display>(mut self, context: C) -> Self {
-    self.boxed.contexts.push(context.to_string());
-    self
+  pub fn context<C: Display>(self, context: C) -> ContextualProcessError<StepErrors> {
+    ContextualProcessError { inner: self.inner.context(context.to_string()), _marker: PhantomData }
   }
 
-  /// Lazily attaches a human-readable context message to this error.
+  /// Lazily attaches a human-readable context message, returning a [`ContextualProcessError`].
   #[must_use]
-  pub fn with_context<C: Display, F: FnOnce() -> C>(mut self, f: F) -> Self {
-    self.boxed.contexts.push(f().to_string());
-    self
-  }
-
-  /// Returns all context messages attached to this error, in the order they were added.
-  #[must_use]
-  pub fn contexts(&self) -> &[String] {
-    &self.boxed.contexts
+  pub fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> ContextualProcessError<StepErrors> {
+    ContextualProcessError { inner: self.inner.context(f().to_string()), _marker: PhantomData }
   }
 
   /// Attempts to borrow this error as concrete type `E`.
@@ -216,7 +183,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ContainsError<E>,
   {
-    self.boxed.inner.downcast_ref::<E>()
+    self.inner.downcast_ref::<E>()
   }
 
   /// Attempts to take ownership of this error as concrete type `E`, returning `Err(self)` otherwise.
@@ -226,12 +193,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ContainsError<E>,
   {
-    let inner_box = self.boxed;
-    let contexts = inner_box.contexts;
-    inner_box.inner.downcast::<E>().map_err(|inner| Self {
-      boxed: Box::new(ProcessErrorInner { inner, contexts }),
-      _marker: PhantomData,
-    })
+    self.inner.downcast::<E>().map_err(|inner| Self { inner, _marker: PhantomData })
   }
 
   /// Extracts concrete error `E` from any position in `StepErrors`, returning `Ok(E)` if it
@@ -240,12 +202,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ErrorPlucker<E, Index>,
   {
-    let inner_box = self.boxed;
-    let contexts = inner_box.contexts;
-    inner_box.inner.downcast::<E>().map_err(|inner| ProcessError {
-      boxed: Box::new(ProcessErrorInner { inner, contexts }),
-      _marker: PhantomData,
-    })
+    self.inner.downcast::<E>().map_err(|inner| ProcessError { inner, _marker: PhantomData })
   }
 }
 
@@ -256,36 +213,149 @@ where
   /// Peels off the head error type `Head`, returning `Ok(Head)` if it matches or
   /// `Err(ProcessError<Tail>)` with the remaining possible error types.
   pub fn peel(self) -> Result<Head, ProcessError<Tail>> {
-    let inner_box = self.boxed;
-    let contexts = inner_box.contexts;
-    inner_box.inner.downcast::<Head>().map_err(|inner| ProcessError {
-      boxed: Box::new(ProcessErrorInner { inner, contexts }),
-      _marker: PhantomData,
-    })
+    self.inner.downcast::<Head>().map_err(|inner| ProcessError { inner, _marker: PhantomData })
   }
 }
 
-/// Extension trait for attaching context to `Result<T, ProcessError<E>>` values.
+/// A [`ProcessError`] with one or more `anyhow` context layers attached.
+///
+/// Remains 8 bytes (no extra `Box`) while preserving the compile-time [`ErrorCoproduct`]
+/// `StepErrors` for by-reference inspection via [`downcast_ref`](Self::downcast_ref) and
+/// [`match_process_error_ref!`](crate::match_process_error_ref).
+pub struct ContextualProcessError<StepErrors: ErrorCoproduct> {
+  inner: anyhow::Error,
+  _marker: PhantomData<StepErrors>,
+}
+
+impl<StepErrors: ErrorCoproduct> Debug for ContextualProcessError<StepErrors> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+    Debug::fmt(&self.inner, f)
+  }
+}
+
+impl<StepErrors: ErrorCoproduct> Display for ContextualProcessError<StepErrors> {
+  fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+    Display::fmt(&self.inner, f)
+  }
+}
+
+impl<StepErrors: ErrorCoproduct> Error for ContextualProcessError<StepErrors> {
+  fn source(&self) -> Option<&(dyn Error + 'static)> {
+    self.inner.source()
+  }
+}
+
+impl<StepErrors: ErrorCoproduct> ContextualProcessError<StepErrors> {
+  /// Attaches an additional outer context message.
+  #[must_use]
+  pub fn context<C: Display>(self, context: C) -> Self {
+    Self { inner: self.inner.context(context.to_string()), _marker: PhantomData }
+  }
+
+  /// Lazily attaches an additional outer context message.
+  #[must_use]
+  pub fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Self {
+    Self { inner: self.inner.context(f().to_string()), _marker: PhantomData }
+  }
+
+  /// Iterates over the error chain from outermost context down to the root cause.
+  pub fn chain(&self) -> impl Iterator<Item = &(dyn Error + 'static)> {
+    self.inner.chain()
+  }
+
+  /// Attempts to borrow the underlying concrete error `E` from the error chain.
+  ///
+  /// Only compiles when `E` is a member of `StepErrors`.
+  #[must_use]
+  pub fn downcast_ref<E: StepError>(&self) -> Option<&E>
+  where
+    StepErrors: ContainsError<E>,
+  {
+    self.inner.chain().find_map(|cause| cause.downcast_ref::<E>())
+  }
+
+  /// Returns a borrowed view used by [`match_process_error_ref!`](crate::match_process_error_ref)
+  /// to exhaustively match underlying errors by reference.
+  #[must_use]
+  pub fn view(&self) -> ContextualProcessErrorView<'_, StepErrors> {
+    ContextualProcessErrorView { inner: &self.inner, _marker: PhantomData }
+  }
+}
+
+/// Borrowed view over a [`ContextualProcessError`] that narrows `StepErrors` as variants are
+/// matched by reference.
+pub struct ContextualProcessErrorView<'a, StepErrors: ErrorCoproduct> {
+  inner: &'a anyhow::Error,
+  _marker: PhantomData<StepErrors>,
+}
+
+impl<'a, StepErrors: ErrorCoproduct> ContextualProcessErrorView<'a, StepErrors> {
+  /// Borrows concrete error `E` from any position in `StepErrors`, returning `Ok(&E)` if it
+  /// matches or `Err(ContextualProcessErrorView<Remainder>)` with `E` removed.
+  pub fn pluck<E: StepError, Index>(self) -> Result<&'a E, ContextualProcessErrorView<'a, StepErrors::Remainder>>
+  where
+    StepErrors: ErrorPlucker<E, Index>,
+  {
+    match self.inner.chain().find_map(|cause| cause.downcast_ref::<E>()) {
+      Some(err) => Ok(err),
+      None => Err(ContextualProcessErrorView { inner: self.inner, _marker: PhantomData }),
+    }
+  }
+}
+
+impl ContextualProcessErrorView<'_, CNil> {
+  /// Proves at compile time that all error variants have been exhaustively checked.
+  #[allow(clippy::unreachable)]
+  pub fn absurd(self) -> ! {
+    unreachable!("ContextualProcessErrorView<CNil> is uninhabited: {}", self.inner)
+  }
+}
+
+/// Extension trait for attaching context to `Result<T, ProcessError<E>>` and
+/// `Result<T, ContextualProcessError<E>>` values.
 pub trait ProcessErrorContext<T, E: ErrorCoproduct>: crate::sealed::Sealed {
   /// Wraps the error value with additional context if `Err`.
-  fn context<C: Display>(self, context: C) -> Result<T, ProcessError<E>>;
+  fn context<C: Display>(self, context: C) -> Result<T, ContextualProcessError<E>>;
 
   /// Lazily wraps the error value with additional context if `Err`.
-  fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Result<T, ProcessError<E>>;
+  fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Result<T, ContextualProcessError<E>>;
 }
 
 impl<T, E: ErrorCoproduct> crate::sealed::Sealed for Result<T, ProcessError<E>> {}
+impl<T, E: ErrorCoproduct> crate::sealed::Sealed for Result<T, ContextualProcessError<E>> {}
 
 impl<T, E: ErrorCoproduct> ProcessErrorContext<T, E> for Result<T, ProcessError<E>> {
   #[inline(always)]
-  fn context<C: Display>(self, context: C) -> Result<T, ProcessError<E>> {
+  fn context<C: Display>(self, context: C) -> Result<T, ContextualProcessError<E>> {
     self.map_err(|err| err.context(context))
   }
 
   #[inline(always)]
-  fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Result<T, ProcessError<E>> {
+  fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Result<T, ContextualProcessError<E>> {
     self.map_err(|err| err.with_context(f))
   }
+}
+
+impl<T, E: ErrorCoproduct> ProcessErrorContext<T, E> for Result<T, ContextualProcessError<E>> {
+  #[inline(always)]
+  fn context<C: Display>(self, context: C) -> Result<T, ContextualProcessError<E>> {
+    self.map_err(|err| err.context(context))
+  }
+
+  #[inline(always)]
+  fn with_context<C: Display, F: FnOnce() -> C>(self, f: F) -> Result<T, ContextualProcessError<E>> {
+    self.map_err(|err| err.with_context(f))
+  }
+}
+
+/// Exhaustively (or partially, with a trailing `_` arm) matches a [`ContextualProcessError`] by
+/// reference in any order.
+#[macro_export]
+macro_rules! match_process_error_ref {
+  ($err:expr, { $($arms:tt)* }) => {{
+    let __process_error_view = $err.view();
+    $crate::match_process_error!(@arms __process_error_view, $($arms)*)
+  }};
 }
 
 /// Exhaustively (or partially, with a trailing `_` arm) matches a [`ProcessError`] by concrete
@@ -343,7 +413,7 @@ impl ProcessError<CNil> {
   /// is added to or removed from the process, the compiler will reject the caller's code.
   #[allow(clippy::unreachable)]
   pub fn absurd(self) -> ! {
-    unreachable!("ProcessError<CNil> is uninhabited: {}", self.boxed.inner)
+    unreachable!("ProcessError<CNil> is uninhabited: {}", self.inner)
   }
 }
 

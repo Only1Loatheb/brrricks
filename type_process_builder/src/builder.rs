@@ -23,7 +23,8 @@ pub use flowing_split_process::flowing_case_of_finalized_split_process::FlowingC
 pub use flowing_split_process::flowing_case_of_flowing_split_process::FlowingCaseOfFlowingSplitProcess;
 pub(crate) use process_error::IntoProcessError;
 pub use process_error::{
-  InvalidStepIndexError, LibraryErrors, ProcessError, ProcessErrorContext, SerializationError,
+  ContextualProcessError, ContextualProcessErrorView, InvalidStepIndexError, LibraryErrors, ProcessError,
+  ProcessErrorContext, SerializationError,
 };
 pub use runnable_process::RunnableProcess;
 pub use split_process::SplitProcess;
