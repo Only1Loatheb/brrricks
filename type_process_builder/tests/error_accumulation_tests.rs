@@ -498,28 +498,65 @@ async fn test_process_error_context_preserves_typing_and_formats() {
     .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
     .await
     .context("running op_a")
+    .context("via result")
     .with_context(|| format!("session {}", 42))
     .unwrap_err();
 
+  // Direct methods on ProcessError and ContextualProcessError
+  let process_b =
+    entry::<HNil, Messages>().then(FailOpA(false)).then(FailOpB(true)).end(FailFinal(false)).build("p", 0);
+  let direct_ctx = process_b
+    .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
+    .await
+    .unwrap_err()
+    .context("direct_1")
+    .context("direct_2")
+    .with_context(|| "direct_3");
+  assert!(direct_ctx.chain().count() >= 3);
+  assert!(direct_ctx.source().is_some());
+
+  let direct_result_lazy = process_b
+    .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
+    .await
+    .with_context(|| "result_lazy_1")
+    .unwrap_err();
+  assert_eq!(format!("{direct_result_lazy}"), "result_lazy_1");
+
+  let direct_lazy = process_b
+    .resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None)
+    .await
+    .unwrap_err()
+    .with_context(|| "lazy_1");
+  assert_eq!(format!("{direct_lazy}"), "lazy_1");
+
   assert_eq!(format!("{err}"), "session 42");
-  assert_eq!(format!("{err:#}"), "session 42: running op_a: db error: op_a");
+  assert_eq!(format!("{err:#}"), "session 42: via result: running op_a: db error: op_a");
   let dbg = format!("{err:?}");
   assert!(dbg.contains("session 42"));
   assert!(dbg.contains("Caused by:"));
   assert!(dbg.contains("running op_a"));
   assert!(dbg.contains("db error: op_a"));
+  assert!(err.source().is_some());
+  assert_eq!(err.chain().count(), 4);
 
   // By-reference inspection and exhaustive matching still work after context is attached
   assert_eq!(err.downcast_ref::<DbError>(), Some(&DbError("op_a")));
   assert!(err.downcast_ref::<NetworkError>().is_none());
 
+  // Put non-matching variants before DbError so ContextualProcessErrorView::pluck hits both Err and Ok
   let msg = match_process_error_ref!(err, {
-    DbError as DbError(inner) => format!("db:{inner}"),
-    InvalidStepIndexError as idx => panic!("unexpected idx: {idx}"),
     NetworkError as net => panic!("unexpected net: {net}"),
+    InvalidStepIndexError as idx => panic!("unexpected idx: {idx}"),
+    DbError as DbError(inner) => format!("db:{inner}"),
     SerializationError as ser => panic!("unexpected ser: {ser}"),
   });
   assert_eq!(msg, "db:op_a");
+
+  let partial = match_process_error_ref!(err, {
+    NetworkError as _ => "net",
+    _ => "other",
+  });
+  assert_eq!(partial, "other");
 }
 
 #[tokio::test]
