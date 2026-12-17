@@ -1,3 +1,4 @@
+use crate::{MaybeSend, MaybeSync};
 pub mod case_entry;
 pub mod entry_flowing_process;
 pub mod form_flowing_process;
@@ -26,9 +27,10 @@ pub(crate) mod sealed {
   use crate::error_coproduct::ErrorCoproduct;
   use crate::param_list::ParamList;
   use crate::step::{BackToken, ProcessMessages};
+  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
-  pub trait FlowingProcess: Sized + Send + Sync {
+  pub trait FlowingProcess: Sized + MaybeSend + MaybeSync {
     // Please specify all associated types at the impl FlowingProcess side for inference to work.
     type EntryConsumes: ParamList;
     type Produces: ParamList;
@@ -43,13 +45,13 @@ pub(crate) mod sealed {
       user_input: &str,
       form_context: Option<&[u8]>,
       back_token: Option<BackToken>,
-    ) -> impl Future<Output = IntermediateRunResult<Self::Produces, Self::Messages, Self::Errors>> + Send;
+    ) -> impl Future<Output = IntermediateRunResult<Self::Produces, Self::Messages, Self::Errors>> + MaybeSend;
 
     fn run_from_entry(
       &self,
       entry_consumes: Self::EntryConsumes,
       back_token: Option<BackToken>,
-    ) -> impl Future<Output = IntermediateStartResult<Self::Produces, Self::Messages, Self::Errors>> + Send;
+    ) -> impl Future<Output = IntermediateStartResult<Self::Produces, Self::Messages, Self::Errors>> + MaybeSend;
 
     fn enumerate_steps(&mut self, last_used_index: StepIndex) -> StepIndex;
   }
@@ -59,8 +61,8 @@ pub(crate) mod sealed {
 pub trait FlowingProcess: sealed::FlowingProcess {
   fn then<
     OperationStep: Operation<FinalMessage = <Self::Messages as ProcessMessages>::FinalMessage>,
-    ProcessBeforeProducesToLastStepConsumesIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToLastStepConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: OperationStep,
@@ -81,9 +83,9 @@ pub trait FlowingProcess: sealed::FlowingProcess {
 
   fn then_via<
     Sub: FlowingProcess<Messages = Self::Messages>,
-    ProcessBeforeProducesToEntryConsumesIndices: Sync + Send,
-    SubEverProducedExtractIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToEntryConsumesIndices: MaybeSync + MaybeSend,
+    SubEverProducedExtractIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     sub: Sub,
@@ -130,9 +132,9 @@ pub trait FlowingProcess: sealed::FlowingProcess {
 
   fn show<
     FormStep: Form<Messages = Self::Messages>,
-    ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-    ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+    ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: FormStep,
@@ -160,12 +162,12 @@ pub trait FlowingProcess: sealed::FlowingProcess {
   }
 
   fn split<
-    Tag: Send + Sync,
+    Tag: MaybeSend + MaybeSync,
     SplitterProducesForFirstCase: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
-    SplitterProducesForOtherCases: Send + Sync,
+    SplitterProducesForOtherCases: MaybeSend + MaybeSync,
     SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
-    ProcessBeforeProducesToSplitterStepConsumesIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: SplitterStep,
@@ -239,16 +241,16 @@ pub trait FlowingProcess: sealed::FlowingProcess {
   ///   .end(FinalA);
   /// ```
   fn show_split<
-    Tag: Send + Sync,
+    Tag: MaybeSend + MaybeSync,
     SplitterProducesForFirstCase: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
-    SplitterProducesForOtherCases: Send + Sync,
+    SplitterProducesForOtherCases: MaybeSend + MaybeSync,
     SplitterStep: FormSplitter<
         Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>,
         Messages = Self::Messages,
       >,
-    ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-    ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+    ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: SplitterStep,
@@ -289,8 +291,8 @@ pub trait FlowingProcess: sealed::FlowingProcess {
 
   fn end<
     FinalStep: Final<FinalMessage = <Self::Messages as ProcessMessages>::FinalMessage>,
-    ProcessBeforeProducesToLastStepConsumesIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToLastStepConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: FinalStep,
@@ -309,9 +311,9 @@ pub trait FlowingProcess: sealed::FlowingProcess {
 
   fn then_end<
     Sub: FinalizedProcess<Messages = Self::Messages>,
-    ProcessBeforeProducesToEntryConsumesIndices: Sync + Send,
-    SubEverProducedExtractIndices: Sync + Send,
-    ErrorUnionIndices: Sync + Send,
+    ProcessBeforeProducesToEntryConsumesIndices: MaybeSync + MaybeSend,
+    SubEverProducedExtractIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     sub: Sub,

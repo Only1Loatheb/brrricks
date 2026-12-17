@@ -8,6 +8,7 @@ use crate::param_list::concat::Concat;
 use crate::param_list::extract::Extract;
 use crate::param_list::sealed::ParamList as _;
 use crate::step::BackToken;
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct SubprocessFlowingProcess<
@@ -28,9 +29,9 @@ pub struct SubprocessFlowingProcess<
 impl<
   ProcessBefore: FlowingProcess,
   Sub: FlowingProcess<Messages = ProcessBefore::Messages>,
-  ProcessBeforeProducesToEntryConsumesIndices: Sync + Send,
-  SubEverProducedExtractIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToEntryConsumesIndices: MaybeSync + MaybeSend,
+  SubEverProducedExtractIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::FlowingProcess
   for SubprocessFlowingProcess<
     ProcessBefore,
@@ -144,9 +145,9 @@ where
 impl<
   ProcessBefore: FlowingProcess,
   Sub: FlowingProcess<Messages = ProcessBefore::Messages>,
-  ProcessBeforeProducesToEntryConsumesIndices: Sync + Send,
-  SubEverProducedExtractIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToEntryConsumesIndices: MaybeSync + MaybeSend,
+  SubEverProducedExtractIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   SubprocessFlowingProcess<
     ProcessBefore,

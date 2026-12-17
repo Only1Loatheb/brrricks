@@ -9,9 +9,10 @@ pub(crate) mod sealed {
   use crate::error_coproduct::ErrorCoproduct;
   use crate::param_list::ParamList;
   use crate::step::{BackToken, ProcessMessages};
+  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
-  pub trait FinalizedProcess: Sized + Send + Sync {
+  pub trait FinalizedProcess: Sized + MaybeSend + MaybeSync {
     // Please specify all associated types at the impl FinalizedProcess side for inference to work.
     type EntryConsumes: ParamList;
     type Messages: ProcessMessages;
@@ -25,13 +26,13 @@ pub(crate) mod sealed {
       user_input: &str,
       form_context: Option<&[u8]>,
       back_token: Option<BackToken>,
-    ) -> impl Future<Output = RunResult<Self::Messages, Self::Errors>> + Send;
+    ) -> impl Future<Output = RunResult<Self::Messages, Self::Errors>> + MaybeSend;
 
     fn run_from_entry(
       &self,
       entry_consumes: Self::EntryConsumes,
       back_token: Option<BackToken>,
-    ) -> impl Future<Output = StartRunResult<Self::Messages, Self::Errors>> + Send;
+    ) -> impl Future<Output = StartRunResult<Self::Messages, Self::Errors>> + MaybeSend;
 
     fn enumerate_steps(&mut self, last_used_index: StepIndex) -> StepIndex;
   }

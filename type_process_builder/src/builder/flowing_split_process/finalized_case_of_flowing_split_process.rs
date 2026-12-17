@@ -13,18 +13,19 @@ use crate::frunk::coproduct::{CNil, Coproduct};
 use crate::param_list::concat::Concat;
 use crate::param_list::union::Union;
 use crate::step::BackToken;
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 #[must_use]
 pub struct FinalizedCaseOfFlowingSplitProcess<
-  ThisTag: Send + Sync,
+  ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForThisCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   ProcessBefore: FlowingSplitProcess<Coproduct<(ThisTag, SplitterProducesForThisCase), SplitterProducesForOtherCases>>,
   ThisCase: FinalizedProcess<
     EntryConsumes = <SplitterProducesForThisCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
   >,
-  ErrorUnionIndices: Sync + Send,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > {
   pub(crate) split_process_before: ProcessBefore,
   pub(crate) case_index: StepIndex,
@@ -34,9 +35,9 @@ pub struct FinalizedCaseOfFlowingSplitProcess<
 }
 
 impl<
-  ThisTag: Send + Sync,
-  NextTag: Send + Sync,
-  SplitterProducesForOtherCases: Send + Sync,
+  ThisTag: MaybeSend + MaybeSync,
+  NextTag: MaybeSend + MaybeSync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   ProcessBefore: FlowingSplitProcess<
     Coproduct<
       (ThisTag, SplitterProducesForThisCase),
@@ -49,7 +50,7 @@ impl<
       EntryConsumes = <SplitterProducesForThisCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages = ProcessBefore::Messages,
     >,
-  ErrorUnionIndices: Sync + Send,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   FinalizedCaseOfFlowingSplitProcess<
     ThisTag,
@@ -69,7 +70,7 @@ where
       Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages=ProcessBefore::Messages,
     >,
-    NextErrorIndices: Sync + Send,
+    NextErrorIndices: MaybeSync + MaybeSend,
   >(
     self,
     _assumed_tag: NextTag,
@@ -104,8 +105,8 @@ where
     <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages=ProcessBefore::Messages,
     >,
-    Indices: Sync + Send,
-    NextErrorIndices: Sync + Send,
+    Indices: MaybeSync + MaybeSend,
+    NextErrorIndices: MaybeSync + MaybeSend,
   >(
     self,
     _assumed_tag: NextTag,
@@ -138,15 +139,15 @@ where
 }
 
 impl<
-  ThisTag: Send + Sync,
+  ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForThisCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   ProcessBefore: FlowingSplitProcess<Coproduct<(ThisTag, SplitterProducesForThisCase), SplitterProducesForOtherCases>>,
   ThisCase: FinalizedProcess<
       EntryConsumes = <SplitterProducesForThisCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages = ProcessBefore::Messages,
     >,
-  ErrorUnionIndices: Sync + Send,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::FlowingSplitProcess<SplitterProducesForOtherCases>
   for FinalizedCaseOfFlowingSplitProcess<
     ThisTag,
@@ -260,15 +261,15 @@ where
 }
 
 impl<
-  ThisTag: Send + Sync,
+  ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForThisCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   ProcessBefore: FlowingSplitProcess<Coproduct<(ThisTag, SplitterProducesForThisCase), SplitterProducesForOtherCases>>,
   ThisCase: FinalizedProcess<
       EntryConsumes = <SplitterProducesForThisCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages = ProcessBefore::Messages,
     >,
-  ErrorUnionIndices: Sync + Send,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   FinalizedCaseOfFlowingSplitProcess<
     ThisTag,
@@ -316,14 +317,14 @@ where
 /// Implementation for the last branch in the [`crate::builder::SplitProcess`].
 /// The only thing left from [`crate::step::SplitterOutput`] is [`CNil`].
 impl<
-  ThisTag: Send + Sync,
+  ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForThisCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces>,
   ProcessBefore: FlowingSplitProcess<Coproduct<(ThisTag, SplitterProducesForThisCase), CNil>>,
   ThisCase: FinalizedProcess<
       EntryConsumes = <SplitterProducesForThisCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
       Messages = ProcessBefore::Messages,
     >,
-  ErrorUnionIndices: Sync + Send,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > flowing_process::sealed::FlowingProcess
   for FinalizedCaseOfFlowingSplitProcess<
     ThisTag,

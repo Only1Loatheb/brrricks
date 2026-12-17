@@ -10,6 +10,7 @@ use crate::param_list::concat::Concat;
 use crate::param_list::sealed::ParamList as _;
 use crate::step::BackToken;
 use crate::step::{Form, FormWithContext, InputValidation};
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct FormFlowingProcess<
@@ -32,9 +33,9 @@ pub struct FormFlowingProcess<
 impl<
   ProcessBefore: FlowingProcess,
   FormStep: Form<Messages = ProcessBefore::Messages>,
-  ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-  ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+  ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::FlowingProcess
   for FormFlowingProcess<
     ProcessBefore,
@@ -130,9 +131,9 @@ where
 impl<
   ProcessBefore: FlowingProcess,
   FormStep: Form<Messages = ProcessBefore::Messages>,
-  ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-  ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+  ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   FormFlowingProcess<
     ProcessBefore,

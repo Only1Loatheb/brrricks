@@ -12,8 +12,10 @@ categories = ["asynchronous", "rust-patterns"]
 exclude = ["examples/", "tests/"]
 
 [features]
+default = ["send"]
 docs = ["dep:simple-mermaid"]
 create-back-token = []
+send = []
 
 [package.metadata.docs.rs]
 all-features = true

@@ -2,14 +2,15 @@ use crate::error_coproduct::ErrorCoproduct;
 use crate::frunk::coproduct::Coproduct;
 use crate::frunk::to_ref::ToRef;
 use crate::param_list::ParamList;
+use crate::{MaybeSend, MaybeSync};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::future::Future;
 use std::marker::PhantomData;
 
-pub trait ProcessMessages: Send + Sync {
-  type FormMessage: Send + Sync;
-  type FinalMessage: Send + Sync;
+pub trait ProcessMessages: MaybeSend + MaybeSync {
+  type FormMessage: MaybeSend + MaybeSync;
+  type FinalMessage: MaybeSend + MaybeSync;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,20 +25,20 @@ pub const fn entry<Produces: ParamList, Messages: ProcessMessages>() -> Entry<Pr
 
 #[must_use]
 #[derive(Debug, PartialEq, Eq)]
-pub enum OperationOutcome<Produced, FinalMessage: Send + Sync> {
+pub enum OperationOutcome<Produced, FinalMessage: MaybeSend + MaybeSync> {
   Successful(Produced),
   Finish(FinalMessage),
 }
 
-pub trait Operation: Send + Sync {
+pub trait Operation: MaybeSend + MaybeSync {
   type Consumes: ParamList + for<'a> ToRef<'a>;
   type Produces: ParamList;
-  type FinalMessage: Send + Sync;
+  type FinalMessage: MaybeSend + MaybeSync;
   type Error: ErrorCoproduct;
   fn handle(
     &self,
     consumes: <Self::Consumes as ToRef<'_>>::Ref,
-  ) -> impl Future<Output = Result<OperationOutcome<Self::Produces, Self::FinalMessage>, Self::Error>> + Send;
+  ) -> impl Future<Output = Result<OperationOutcome<Self::Produces, Self::FinalMessage>, Self::Error>> + MaybeSend;
 }
 
 /// Capability token passed to [`Form`] and [`FormSplitter`] steps when back-navigation is available
@@ -72,7 +73,7 @@ pub enum InputValidation<Produced, Messages: ProcessMessages, FormContext: Seria
 #[derive(Debug, PartialEq, Eq)]
 pub struct FormWithContext<FormMessage, FormContext>(pub FormMessage, pub FormContext);
 
-pub trait Form: Send + Sync {
+pub trait Form: MaybeSend + MaybeSync {
   type CreateFormConsumes: ParamList + for<'a> ToRef<'a>;
   type ValidateInputConsumes: ParamList + for<'a> ToRef<'a>;
   type Produces: ParamList;
@@ -85,42 +86,42 @@ pub trait Form: Send + Sync {
     back_token: Option<BackToken>,
   ) -> impl Future<
     Output = Result<FormWithContext<<Self::Messages as ProcessMessages>::FormMessage, Self::Context>, Self::Error>,
-  > + Send;
+  > + MaybeSend;
   fn handle_input(
     &self,
     consumes: <Self::ValidateInputConsumes as ToRef<'_>>::Ref,
     user_input: &str,
     form_context: Self::Context,
     back_token: Option<BackToken>,
-  ) -> impl Future<Output = Result<InputValidation<Self::Produces, Self::Messages, Self::Context>, Self::Error>> + Send;
+  ) -> impl Future<Output = Result<InputValidation<Self::Produces, Self::Messages, Self::Context>, Self::Error>> + MaybeSend;
 }
 
-pub trait SplitterOutput: crate::sealed::Sealed + Send + Sync {}
+pub trait SplitterOutput: crate::sealed::Sealed + MaybeSend + MaybeSync {}
 impl<
-  FirstTag: Send + Sync,
+  FirstTag: MaybeSend + MaybeSync,
   FirstCase: ParamList,
-  SecondTag: Send + Sync,
+  SecondTag: MaybeSend + MaybeSync,
   SecondCase: ParamList,
-  OtherCases: Send + Sync,
+  OtherCases: MaybeSend + MaybeSync,
 > SplitterOutput for Coproduct<(FirstTag, FirstCase), Coproduct<(SecondTag, SecondCase), OtherCases>>
 {
 }
 
 /// Works with at least two cases.
 /// If you want single option form, just produce link form with a single link using Form step
-pub trait Splitter: Send + Sync {
+pub trait Splitter: MaybeSend + MaybeSync {
   type Consumes: ParamList + for<'a> ToRef<'a>;
   type Produces: SplitterOutput;
   type Error: ErrorCoproduct;
   fn handle(
     &self,
     consumes: <Self::Consumes as ToRef<'_>>::Ref,
-  ) -> impl Future<Output = Result<Self::Produces, Self::Error>> + Send;
+  ) -> impl Future<Output = Result<Self::Produces, Self::Error>> + MaybeSend;
 }
 
 /// Works with at least two cases.
 /// Just produce link form with a single link using Form step
-pub trait FormSplitter: Send + Sync {
+pub trait FormSplitter: MaybeSend + MaybeSync {
   type CreateFormConsumes: ParamList + for<'a> ToRef<'a>;
   type ValidateInputConsumes: ParamList + for<'a> ToRef<'a>;
   type Produces: SplitterOutput;
@@ -133,19 +134,22 @@ pub trait FormSplitter: Send + Sync {
     back_token: Option<BackToken>,
   ) -> impl Future<
     Output = Result<FormWithContext<<Self::Messages as ProcessMessages>::FormMessage, Self::Context>, Self::Error>,
-  > + Send;
+  > + MaybeSend;
   fn handle_input(
     &self,
     consumes: <Self::ValidateInputConsumes as ToRef<'_>>::Ref,
     user_input: &str,
     form_context: Self::Context,
     back_token: Option<BackToken>,
-  ) -> impl Future<Output = Result<InputValidation<Self::Produces, Self::Messages, Self::Context>, Self::Error>> + Send;
+  ) -> impl Future<Output = Result<InputValidation<Self::Produces, Self::Messages, Self::Context>, Self::Error>> + MaybeSend;
 }
 
-pub trait Final: Send + Sync {
+pub trait Final: MaybeSend + MaybeSync {
   type Consumes: ParamList;
-  type FinalMessage: Send + Sync;
+  type FinalMessage: MaybeSend + MaybeSync;
   type Error: ErrorCoproduct;
-  fn handle(&self, consumes: Self::Consumes) -> impl Future<Output = Result<Self::FinalMessage, Self::Error>> + Send;
+  fn handle(
+    &self,
+    consumes: Self::Consumes,
+  ) -> impl Future<Output = Result<Self::FinalMessage, Self::Error>> + MaybeSend;
 }

@@ -9,6 +9,7 @@ use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
 use crate::step::BackToken;
 use crate::step::{Operation, OperationOutcome, ProcessMessages};
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct OperationFlowingProcess<
@@ -25,8 +26,8 @@ pub struct OperationFlowingProcess<
 impl<
   ProcessBefore: FlowingProcess,
   OperationStep: Operation<FinalMessage = <ProcessBefore::Messages as ProcessMessages>::FinalMessage>,
-  ProcessBeforeProducesToLastStepConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToLastStepConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::FlowingProcess
   for OperationFlowingProcess<
     ProcessBefore,
@@ -94,8 +95,8 @@ where
 impl<
   ProcessBefore: FlowingProcess,
   OperationStep: Operation<FinalMessage = <ProcessBefore::Messages as ProcessMessages>::FinalMessage>,
-  ProcessBeforeProducesToLastStepConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToLastStepConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   OperationFlowingProcess<
     ProcessBefore,

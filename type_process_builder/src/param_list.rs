@@ -1,6 +1,7 @@
 use crate::builder::SerializationError;
 use crate::frunk::hlist::{HCons, HList, HNil};
 use crate::param_list::contains::Contains;
+use crate::{MaybeSend, MaybeSync};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use typenum::{B0, Unsigned};
@@ -15,7 +16,7 @@ pub mod union;
 pub type SessionContext = Vec<u8>;
 
 /// Use [`typenum::op`] to generate UID if the desired typenum const is missing.
-pub trait ParamValue: Serialize + DeserializeOwned + Send + Sync {
+pub trait ParamValue: Serialize + DeserializeOwned + MaybeSend + MaybeSync {
   type UID: Unsigned;
 }
 
@@ -82,10 +83,11 @@ macro_rules! impl_param_value {
 
 pub(crate) mod sealed {
   use crate::builder::SerializationError;
+  use crate::{MaybeSend, MaybeSync};
   use serde::Serialize;
   use serde::de::DeserializeOwned;
 
-  pub trait ParamList: Serialize + DeserializeOwned + Send + Sync {
+  pub trait ParamList: Serialize + DeserializeOwned + MaybeSend + MaybeSync {
     fn deserialize_param_list(session_context: &[u8]) -> Result<Self, SerializationError> {
       postcard::from_bytes(session_context).map_err(SerializationError::from_postcard)
     }
@@ -95,7 +97,7 @@ pub(crate) mod sealed {
   impl Sealed for typenum::B0 {}
 }
 
-pub trait ParamList: sealed::ParamList + HList + Serialize + DeserializeOwned + Send + Sync {
+pub trait ParamList: sealed::ParamList + HList + Serialize + DeserializeOwned + MaybeSend + MaybeSync {
   fn serialize_param_list(&self) -> Result<SessionContext, SerializationError> {
     postcard::to_allocvec(self).map_err(SerializationError::from_postcard)
   }

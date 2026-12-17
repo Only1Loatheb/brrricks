@@ -1,3 +1,4 @@
+use crate::{MaybeSend, MaybeSync};
 pub mod split_process_form_splitter;
 pub mod split_process_splitter;
 
@@ -16,16 +17,17 @@ pub(crate) mod sealed {
   use crate::frunk::coproduct::Coproduct;
   use crate::param_list::concat::Concat;
   use crate::step::{BackToken, ProcessMessages};
+  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
-  pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>: Sized + Send + Sync {
+  pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>: Sized + MaybeSend + MaybeSync {
     // Please specify all associated types at the impl SplitProcess side for inference to work.
     type EntryConsumes: ParamList;
     type ProcessBeforeSplitProduces: ParamList;
     type SplitterProducesForFirstCase: ParamList
       + Concat<Self::ProcessBeforeSplitProduces>
       + Concat<Self::ProcessBeforeSplitEverProduced>;
-    type SplitterTagForFirstCase: Send + Sync;
+    type SplitterTagForFirstCase: MaybeSend + MaybeSync;
     type Messages: ProcessMessages;
     type ProcessBeforeSplitEverProduced: ParamList;
     type EverProduced: ParamList;
@@ -45,7 +47,7 @@ pub(crate) mod sealed {
         Self::Messages,
         Self::Errors,
       >,
-    > + Send;
+    > + MaybeSend;
 
     fn run_from_entry(
       &self,
@@ -58,7 +60,7 @@ pub(crate) mod sealed {
         Self::Messages,
         Self::Errors,
       >,
-    > + Send;
+    > + MaybeSend;
 
     fn enumerate_steps(&mut self, last_used_index: StepIndex) -> StepIndex;
   }
@@ -68,7 +70,7 @@ pub(crate) mod sealed {
 /// Splits require at least two cases (enforced by [`crate::step::SplitterOutput`]); the first case
 /// transitions into a split-case state and subsequent cases complete the split once all variants are handled.
 #[must_use]
-pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
+pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>:
   sealed::SplitProcess<SplitterProducesForOtherCases>
 {
   fn case_end<
@@ -76,7 +78,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
         EntryConsumes = <Self::SplitterProducesForFirstCase as Concat<Self::ProcessBeforeSplitProduces>>::Concatenated,
         Messages = Self::Messages,
       >,
-    ErrorUnionIndices: Sync + Send,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     _assumed_tag: Self::SplitterTagForFirstCase,
@@ -112,7 +114,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
         EntryConsumes = <Self::SplitterProducesForFirstCase as Concat<Self::ProcessBeforeSplitProduces>>::Concatenated,
         Messages = Self::Messages,
       >,
-    ErrorUnionIndices: Sync + Send,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     _assumed_tag: Self::SplitterTagForFirstCase,
@@ -144,7 +146,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: Send + Sync>:
   }
 }
 
-impl<SplitterProducesForOtherCases: Send + Sync, T: sealed::SplitProcess<SplitterProducesForOtherCases>>
+impl<SplitterProducesForOtherCases: MaybeSend + MaybeSync, T: sealed::SplitProcess<SplitterProducesForOtherCases>>
   SplitProcess<SplitterProducesForOtherCases> for T
 {
 }

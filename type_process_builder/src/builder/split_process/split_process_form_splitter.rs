@@ -12,13 +12,14 @@ use crate::param_list::concat::Concat;
 use crate::param_list::sealed::ParamList as _;
 use crate::step::BackToken;
 use crate::step::{FormSplitter, FormWithContext, InputValidation};
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct SplitProcessFormSplitter<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   SplitterStep: FormSplitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
   ProcessBeforeProducesToCreateFormConsumesIndices,
   ProcessBeforeProducesToValidateInputConsumesIndices,
@@ -35,17 +36,17 @@ pub struct SplitProcessFormSplitter<
 }
 
 impl<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   SplitterStep: FormSplitter<
       Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>,
       Messages = ProcessBefore::Messages,
     >,
-  ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-  ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+  ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::SplitProcess<SplitterProducesForOtherCases>
   for SplitProcessFormSplitter<
     Tag,
@@ -161,17 +162,17 @@ where
 }
 
 impl<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   SplitterStep: FormSplitter<
       Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>,
       Messages = ProcessBefore::Messages,
     >,
-  ProcessBeforeProducesToCreateFormConsumesIndices: Sync + Send,
-  ProcessBeforeProducesToValidateInputConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+  ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   SplitProcessFormSplitter<
     Tag,

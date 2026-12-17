@@ -11,9 +11,10 @@ pub(crate) mod sealed {
   use crate::param_list::ParamList;
   use crate::param_list::concat::Concat;
   use crate::step::{BackToken, ProcessMessages};
+  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
-  pub trait FlowingSplitProcess<SplitterProducesForOtherCases>: Sized + Send + Sync {
+  pub trait FlowingSplitProcess<SplitterProducesForOtherCases>: Sized + MaybeSend + MaybeSync {
     // Please specify all associated types at the impl FlowingSplitProcess side for inference to work.
     type EntryConsumes: ParamList;
     type ProcessBeforeSplitProduces: ParamList;
@@ -39,7 +40,7 @@ pub(crate) mod sealed {
         Self::Messages,
         Self::Errors,
       >,
-    > + Send;
+    > + MaybeSend;
 
     fn run_split_from_entry(
       &self,
@@ -53,7 +54,7 @@ pub(crate) mod sealed {
         Self::Messages,
         Self::Errors,
       >,
-    > + Send;
+    > + MaybeSend;
 
     fn enumerate_steps(&mut self, last_used_index: StepIndex) -> StepIndex;
   }

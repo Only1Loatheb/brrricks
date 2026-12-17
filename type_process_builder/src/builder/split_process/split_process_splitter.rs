@@ -11,10 +11,11 @@ use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
 use crate::step::BackToken;
 use crate::step::Splitter;
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct SplitProcessSplitter<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList,
   SplitterProducesForOtherCases,
@@ -28,13 +29,13 @@ pub struct SplitProcessSplitter<
 }
 
 impl<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
-  ProcessBeforeProducesToSplitterStepConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::SplitProcess<SplitterProducesForOtherCases>
   for SplitProcessSplitter<
     Tag,
@@ -117,13 +118,13 @@ where
 }
 
 impl<
-  Tag: Send + Sync,
+  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
   SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: Send + Sync,
+  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
   SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
-  ProcessBeforeProducesToSplitterStepConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   SplitProcessSplitter<
     Tag,

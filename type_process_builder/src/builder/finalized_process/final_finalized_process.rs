@@ -8,6 +8,7 @@ use crate::builder::{
 use crate::error_coproduct::union::CoprodUnion;
 use crate::param_list::extract::Extract;
 use crate::step::{BackToken, Final, ProcessMessages};
+use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct FinalFinalizedProcess<
@@ -24,8 +25,8 @@ pub struct FinalFinalizedProcess<
 impl<
   ProcessBefore: FlowingProcess,
   FinalStep: Final<FinalMessage = <ProcessBefore::Messages as ProcessMessages>::FinalMessage>,
-  ProcessBeforeProducesTransformToFinalConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesTransformToFinalConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 > sealed::FinalizedProcess
   for FinalFinalizedProcess<
     ProcessBefore,
@@ -87,8 +88,8 @@ where
 impl<
   ProcessBefore: FlowingProcess,
   FinalStep: Final<FinalMessage = <ProcessBefore::Messages as ProcessMessages>::FinalMessage>,
-  ProcessBeforeProducesTransformToFinalConsumesIndices: Sync + Send,
-  ErrorUnionIndices: Sync + Send,
+  ProcessBeforeProducesTransformToFinalConsumesIndices: MaybeSync + MaybeSend,
+  ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   FinalFinalizedProcess<
     ProcessBefore,
