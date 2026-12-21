@@ -316,34 +316,34 @@ flowchart TD
     classDef orangeNodeEdge stroke: orange;
     classDef noEdge stroke: transparent, fill: black;
     Start:::hidden
-    FinalizedSplitProcessSubgraph:::hidden
-    subgraph FinalizedSplitProcessSubgraph
-        FinalizedSplitProcess(FinalizedSplitProcess)
+    FinalizedSplitSubgraph:::hidden
+    subgraph FinalizedSplitSubgraph
+        FinalizedSplit(FinalizedSplit)
         finalized_split_cases_final{are split cases<br>exhausted?}:::orangeNodeEdge
     end
-    FlowingSplitProcessSubgraph:::hidden
-    subgraph FlowingSplitProcessSubgraph
-        FlowingSplitProcess(FlowingSplitProcess)
+    FlowingSplitSubgraph:::hidden
+    subgraph FlowingSplitSubgraph
+        FlowingSplit(FlowingSplit)
         flowing_split_cases{are split cases<br>exhausted?}:::orangeNodeEdge
     end
     FinalizedProcess(FinalizedProcess) -- " build() " --> RunnableProcess(RunnableProcess)
     Start -- " entry() " --> FlowingProcess(FlowingProcess)
     FlowingProcess -- " end(Final)<br>then_end(FinalizedProcess) " --> FinalizedProcess
-    FlowingProcess -- " split(Splitter)<br>show_split(FormSplitter) " --> FinalizedSplitProcess
+    FlowingProcess -- " split(Splitter)<br>show_split(FormSplitter) " --> FinalizedSplit
     Loop:::noEdge
     Loop(" then(Operation)<br>show(Form)<br>then_via(FlowingProcess) ") --- FlowingProcess
     Loop --> FlowingProcess
-    FinalizedSplitProcess -- " case_via(FlowingProcess) " --> FlowingSplitProcess
-    FinalizedSplitProcess -- " case_end(FinalizedProcess) " --> finalized_split_cases_final
-    finalized_split_cases_final -- " unhandled cases left " --> FinalizedSplitProcess
+    FinalizedSplit -- " case_via(FlowingProcess) " --> FlowingSplit
+    FinalizedSplit -- " case_end(FinalizedProcess) " --> finalized_split_cases_final
+    finalized_split_cases_final -- " unhandled cases left " --> FinalizedSplit
     finalized_split_cases_final -- " all cases addressed " --> FinalizedProcess
-    FlowingSplitProcess -- " case_end(FinalizedProcess)<br>case_via(FlowingProcess) " --> flowing_split_cases
-    flowing_split_cases -- " unhandled cases left " --> FlowingSplitProcess
+    FlowingSplit -- " case_end(FinalizedProcess)<br>case_via(FlowingProcess) " --> flowing_split_cases
+    flowing_split_cases -- " unhandled cases left " --> FlowingSplit
     flowing_split_cases -- " all cases addressed " --> FlowingProcess
     Start ~~~ Loop
-    click FlowingSplitProcess "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/flowing_split_process.rs"
+    click FlowingSplit "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/flowing_split_process.rs"
     click FlowingProcess "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/flowing_process.rs"
-    click FinalizedSplitProcess "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/finalized_split_process.rs"
+    click FinalizedSplit "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/finalized_split_process.rs"
     click FinalizedProcess "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/finalized_process.rs"
     click RunnableProcess "https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/builder/runnable_process.rs"
 ```

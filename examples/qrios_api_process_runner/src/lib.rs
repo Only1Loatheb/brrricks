@@ -484,7 +484,7 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
       let back_token = has_back.then(BackToken::create);
       self
         .process
-        .resume_run(&session_context, previous_run_yielded_at, user_input, form_context.as_deref(), back_token)
+        .resume_run(&session_context, previous_run_yielded_at, user_input, form_context.as_ref(), back_token)
         .await
     };
 
@@ -532,7 +532,7 @@ impl<Process: FinalizedProcess<Messages = Messages, EntryConsumes = EntryConsume
           .db_update_session_step_context_for_next_interaction_with_same_form(
             session_id,
             visited_form_step,
-            form_context,
+            form_context.into_bytes(),
           )
           .await
           .map_err(|_| ())?;

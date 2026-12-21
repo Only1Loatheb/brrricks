@@ -599,8 +599,9 @@ async fn test_return_error_on_param_missing_from_init_value(
   process: &RunnableProcess<impl FinalizedProcess<Messages = Messages, Errors: ContainsError<SerializationError>>>,
   messages: Vec<&str>,
 ) {
-  let mut init_value = session_init_value();
-  init_value.pop();
+  let mut init_bytes = session_init_value().into_bytes();
+  init_bytes.pop();
+  let init_value = SessionContext::from_bytes(init_bytes);
   let run_outcome =
     process.resume_run(&init_value, PreviousRunYieldedAt(StepIndex::MIN), messages[0], None, None::<BackToken>).await;
   assert!(run_outcome.is_err_and(|x| {
@@ -626,8 +627,10 @@ async fn test_return_error_on_param_missing_from_context(
     .expect("Test failed");
   messages_index += 1;
   match run_outcome {
-    RunOutcome::Yield(_msg, mut value, yielded_at, context) => {
-      value.pop();
+    RunOutcome::Yield(_msg, value, yielded_at, context) => {
+      let mut bytes = value.into_bytes();
+      bytes.pop();
+      let value = SessionContext::from_bytes(bytes);
       let run_outcome = process
         .resume_run(
           &value,

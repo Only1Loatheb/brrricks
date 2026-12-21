@@ -1,6 +1,6 @@
 use crate::MaybeFormContext;
 use sqlx::{Executor, PgPool, Row};
-use type_process_builder::builder::{FinalizedProcess, RunnableProcess};
+use type_process_builder::builder::{FinalizedProcess, FormContext, RunnableProcess};
 use type_process_builder::param_list::SessionContext;
 use uuid::Uuid;
 
@@ -41,12 +41,16 @@ pub async fn create_session_context_batch<Process: FinalizedProcess>(
     "INSERT INTO {table_name} (id, visited_form_step, has_back, form_context, session_context) SELECT * FROM UNNEST($1::uuid[], $2::int4[], $3::bool[], $4::bytea[], $5::bytea[]);"
   );
 
+  let form_context_bytes: Vec<Option<&[u8]>> =
+    form_contexts.iter().map(|c| c.as_ref().map(FormContext::as_bytes)).collect();
+  let session_context_bytes: Vec<&[u8]> = session_contexts.iter().map(SessionContext::as_bytes).collect();
+
   sqlx::query(&sql)
     .bind(ids)
     .bind(visited_form_steps)
     .bind(has_backs)
-    .bind(form_contexts)
-    .bind(session_contexts)
+    .bind(form_context_bytes)
+    .bind(session_context_bytes)
     .execute(pool)
     .await?;
 
@@ -69,8 +73,9 @@ pub async fn get_session_step_context_batch<Process: FinalizedProcess>(
   for row in rows {
     let id = row.try_get::<Uuid, _>(0)?;
     let visited_form_step = row.try_get::<i32, _>(1)?;
-    let form_context = row.try_get::<Option<Vec<u8>>, _>(2)?;
-    let session_context = row.try_get::<Vec<u8>, _>(3)?;
+    let form_context =
+      row.try_get::<Option<Vec<u8>>, _>(2)?.map(type_process_builder::builder::FormContext::from_bytes);
+    let session_context = SessionContext::from_bytes(row.try_get::<Vec<u8>, _>(3)?);
     let has_back = row.try_get::<bool, _>(4)?;
     results.push((id, visited_form_step, form_context, session_context, has_back));
   }
@@ -105,8 +110,8 @@ pub async fn pop_session_step_context_for_back_navigation<Process: FinalizedProc
   let row = sqlx::query(&sql).bind(id).bind(visited_form_step).fetch_one(pool).await?;
 
   let visited_form_step: i32 = row.try_get(0)?;
-  let form_context = row.try_get::<Option<Vec<u8>>, _>(1)?;
-  let session_context = row.try_get::<Vec<u8>, _>(2)?;
+  let form_context = row.try_get::<Option<Vec<u8>>, _>(1)?.map(type_process_builder::builder::FormContext::from_bytes);
+  let session_context = SessionContext::from_bytes(row.try_get::<Vec<u8>, _>(2)?);
   let has_back: bool = row.try_get(3)?;
 
   Ok((form_context, visited_form_step, session_context, has_back))
@@ -157,7 +162,17 @@ pub async fn update_session_step_context_for_back_navigation_batch<Process: Fina
     "UPDATE {table_name} AS t SET form_context = u.form_context, session_context = u.session_context FROM UNNEST($1::uuid[], $2::int4[], $3::bytea[], $4::bytea[]) AS u(id, visited_form_step, form_context, session_context) WHERE t.id = u.id AND t.visited_form_step = u.visited_form_step;"
   );
 
-  sqlx::query(&sql).bind(ids).bind(visited_form_steps).bind(form_contexts).bind(session_contexts).execute(pool).await?;
+  let form_context_bytes: Vec<Option<&[u8]>> =
+    form_contexts.iter().map(|c| c.as_ref().map(FormContext::as_bytes)).collect();
+  let session_context_bytes: Vec<&[u8]> = session_contexts.iter().map(SessionContext::as_bytes).collect();
+
+  sqlx::query(&sql)
+    .bind(ids)
+    .bind(visited_form_steps)
+    .bind(form_context_bytes)
+    .bind(session_context_bytes)
+    .execute(pool)
+    .await?;
 
   Ok(())
 }

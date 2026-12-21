@@ -119,9 +119,10 @@ where
             splitter_produces_to_other_cases,
           })
         },
-        InputValidation::Retry(a, b) => {
-          Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(a, postcard::to_allocvec(&b).into_process_err()?))
-        },
+        InputValidation::Retry(a, b) => Ok(IntermediateFinalizedSplitOutcome::RetryUserInput(
+          a,
+          crate::builder::FormContext::from_bytes(postcard::to_allocvec(&b).into_process_err()?),
+        )),
         InputValidation::Finish(a) => Ok(IntermediateFinalizedSplitOutcome::Finish(a)),
         InputValidation::Back(_) => Ok(IntermediateFinalizedSplitOutcome::Back),
       }
@@ -203,7 +204,7 @@ where
       BorrowJust::<SplitterStep::CreateFormConsumes, _>::borrow_just(process_before_split_produced);
     let FormWithContext(form, form_context) =
       self.splitter.create_form(splitter_step_consumes, back_token).await.into_process_err()?;
-    Ok((form, postcard::to_allocvec(&form_context).into_process_err()?))
+    Ok((form, crate::builder::FormContext::from_bytes(postcard::to_allocvec(&form_context).into_process_err()?)))
   }
 
   async fn continue_run(

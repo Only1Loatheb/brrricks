@@ -1,5 +1,5 @@
 use crate::builder::finalized_process::FinalizedProcess;
-use crate::builder::{PreviousRunYieldedAt, RunResult, StartRunResult};
+use crate::builder::{FormContext, PreviousRunYieldedAt, RunResult, SessionContext, StartRunResult};
 use crate::step::BackToken;
 
 #[must_use]
@@ -20,15 +20,21 @@ impl<UnderlyingProcess: FinalizedProcess> RunnableProcess<UnderlyingProcess> {
 
   pub async fn resume_run(
     &self,
-    previous_run_produced: &[u8],
+    previous_run_produced: &SessionContext,
     previous_run_yielded_at: PreviousRunYieldedAt,
     user_input: &str,
-    form_context: Option<&[u8]>,
+    form_context: Option<&FormContext>,
     back_token: Option<BackToken>,
   ) -> RunResult<UnderlyingProcess::Messages, UnderlyingProcess::Errors> {
     self
       .finalized_process
-      .resume_run(previous_run_produced, previous_run_yielded_at, user_input, form_context, back_token)
+      .resume_run(
+        previous_run_produced.as_bytes(),
+        previous_run_yielded_at,
+        user_input,
+        form_context.map(FormContext::as_bytes),
+        back_token,
+      )
       .await
   }
 

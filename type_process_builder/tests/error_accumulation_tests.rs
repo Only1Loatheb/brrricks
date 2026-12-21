@@ -176,8 +176,8 @@ impl Final for FailFinal {
 }
 
 #[cfg(test)]
-fn empty_ctx() -> Vec<u8> {
-  postcard::to_allocvec(&HNil).unwrap()
+fn empty_ctx() -> type_process_builder::param_list::SessionContext {
+  type_process_builder::param_list::SessionContext::from_bytes(postcard::to_allocvec(&HNil).unwrap())
 }
 
 #[tokio::test]

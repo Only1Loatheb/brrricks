@@ -1,4 +1,36 @@
-//! Type-safe process modelling library with compile-time flow and parameter invariants.
+//! Type-safe process modelling library with compile-time flow, parameter, and error invariants.
+//!
+//! # Overview
+//!
+//! A process is composed from typed steps defined in [`step`]:
+//! - [`step::entry`] starts a [`builder::FlowingProcess`] with initial parameters.
+//! - [`builder::FlowingProcess::then`] / [`builder::FlowingProcess::show`] append [`step::Operation`]
+//!   and interactive [`step::Form`] steps.
+//! - [`builder::FlowingProcess::split`] / [`builder::FlowingProcess::show_split`] branch into a
+//!   [`builder::SplitProcess`], whose cases are handled via [`builder::FinalizedSplit`] and
+//!   [`builder::FlowingSplit`].
+//! - [`builder::FlowingProcess::end`] / [`builder::FlowingProcess::then_end`] terminate the flow
+//!   into a [`builder::FinalizedProcess`], which builds into a [`builder::RunnableProcess`].
+//!
+//! # Error Handling
+//!
+//! Step errors are accumulated and deduplicated at compile time into a
+//! [`error_coproduct::NonEmptyErrorCoproduct`] (always including
+//! [`builder::SerializationError`] and [`builder::InvalidStepIndexError`]). Execution returns a
+//! type-erased [`builder::ProcessError`] that can be inspected with
+//! [`builder::ProcessError::downcast_ref`], [`builder::ProcessError::downcast`],
+//! [`builder::ProcessError::peel`] / [`builder::ProcessError::peel_last`], or exhaustively matched
+//! with [`match_error!`].
+//!
+//! # Feature Flags
+//!
+//! - `send` *(enabled by default)*: requires `Send + Sync` on steps, parameters, messages, errors,
+//!   and futures, and uses `anyhow::Error` for single-pointer [`builder::ProcessError`] storage.
+//!   Disable with `default-features = false` for single-threaded targets such as
+//!   `wasm32-unknown-unknown`.
+//! - `create-back-token`: exposes `step::BackToken::create` for process runners that drive
+//!   back-navigation.
+//! - `docs`: renders architecture and state-machine Mermaid diagrams in rustdoc.
 
 pub mod builder;
 pub mod error_coproduct;

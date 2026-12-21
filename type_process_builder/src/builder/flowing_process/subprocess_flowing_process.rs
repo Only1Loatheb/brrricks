@@ -104,11 +104,17 @@ where
         IntermediateRunOutcome::Yield(msg, new_sub_ctx, yielded_at, form_ctx) => {
           // `postcard` encodes `&[u8]` with a LEB128 varint length prefix (7 payload bits/byte),
           // which is at most ceil(64 / 7) = 10 bytes for a 64-bit `usize`.
+          let new_sub_bytes = new_sub_ctx.as_bytes();
           let mut packed =
-            postcard::to_extend(&new_sub_ctx.as_slice(), Vec::with_capacity(new_sub_ctx.len() + outer_ctx.len() + 10))
+            postcard::to_extend(&new_sub_bytes, Vec::with_capacity(new_sub_bytes.len() + outer_ctx.len() + 10))
               .into_process_err()?;
           packed.extend_from_slice(outer_ctx);
-          Ok(IntermediateRunOutcome::Yield(msg, packed, yielded_at, form_ctx))
+          Ok(IntermediateRunOutcome::Yield(
+            msg,
+            crate::param_list::SessionContext::from_bytes(packed),
+            yielded_at,
+            form_ctx,
+          ))
         },
         IntermediateRunOutcome::YieldBack(a, b, c) => Ok(IntermediateRunOutcome::YieldBack(a, b, c)),
         IntermediateRunOutcome::Finish(a) => Ok(IntermediateRunOutcome::Finish(a)),
@@ -185,10 +191,15 @@ where
       },
       IntermediateStartOutcome::Yield(msg, sub_ctx, yielded_at, form_ctx) => {
         // 10 bytes max for the `sub_ctx` LEB128 varint length prefix + 6 bytes headroom for small `outer_remainder`s.
-        let packed =
-          postcard::to_extend(&sub_ctx.as_slice(), Vec::with_capacity(sub_ctx.len() + 16)).into_process_err()?;
+        let sub_bytes = sub_ctx.as_bytes();
+        let packed = postcard::to_extend(&sub_bytes, Vec::with_capacity(sub_bytes.len() + 16)).into_process_err()?;
         let packed = postcard::to_extend(&outer_remainder, packed).into_process_err()?;
-        Ok(IntermediateStartOutcome::Yield(msg, packed, yielded_at, form_ctx))
+        Ok(IntermediateStartOutcome::Yield(
+          msg,
+          crate::param_list::SessionContext::from_bytes(packed),
+          yielded_at,
+          form_ctx,
+        ))
       },
       IntermediateStartOutcome::Finish(a) => Ok(IntermediateStartOutcome::Finish(a)),
     }

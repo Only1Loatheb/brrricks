@@ -19,7 +19,36 @@ pub mod intersect;
 #[doc(hidden)]
 pub mod union;
 
-pub type SessionContext = Vec<u8>;
+/// Serialized session parameters persisted between process interactions.
+#[must_use]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
+pub struct SessionContext(Vec<u8>);
+
+impl SessionContext {
+  /// Wraps raw serialized bytes into a [`SessionContext`].
+  pub const fn from_bytes(bytes: Vec<u8>) -> Self {
+    Self(bytes)
+  }
+
+  /// Borrows the underlying serialized bytes.
+  #[must_use]
+  pub fn as_bytes(&self) -> &[u8] {
+    &self.0
+  }
+
+  /// Consumes this context and returns the underlying serialized bytes.
+  #[must_use]
+  pub fn into_bytes(self) -> Vec<u8> {
+    self.0
+  }
+}
+
+impl AsRef<[u8]> for SessionContext {
+  #[inline(always)]
+  fn as_ref(&self) -> &[u8] {
+    &self.0
+  }
+}
 
 /// Use [`typenum::op`] to generate UID if the desired typenum const is missing.
 pub trait ParamValue: Serialize + DeserializeOwned + MaybeSend + MaybeSync {
@@ -105,7 +134,7 @@ pub(crate) mod sealed {
 
 pub trait ParamList: sealed::ParamList + HList + Serialize + DeserializeOwned + MaybeSend + MaybeSync {
   fn serialize_param_list(&self) -> Result<SessionContext, SerializationError> {
-    postcard::to_allocvec(self).map_err(SerializationError::from_postcard)
+    postcard::to_allocvec(self).map(SessionContext::from_bytes).map_err(SerializationError::from_postcard)
   }
 }
 
@@ -119,7 +148,7 @@ impl sealed::ParamList for HNil {
 impl ParamList for HNil {
   #[inline(always)]
   fn serialize_param_list(&self) -> Result<SessionContext, SerializationError> {
-    Ok(Vec::new())
+    Ok(SessionContext::from_bytes(Vec::new()))
   }
 }
 

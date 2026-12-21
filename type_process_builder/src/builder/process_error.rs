@@ -180,6 +180,51 @@ impl<Head: StepError> ProcessError<crate::Coproduct<Head, CNil>> {
 /// Each arm corresponds to one variant in the [`NonEmptyErrorCoproduct`] (in order, ending with
 /// [`crate::builder::SerializationError`] and [`crate::builder::InvalidStepIndexError`]). Adding
 /// or removing an error variant from the process causes a compile-time error.
+///
+/// # Example
+/// ```
+/// use type_process_builder::builder::{FinalizedProcess, FlowingProcess};
+/// use type_process_builder::step::{Final, ProcessMessages, entry};
+/// use type_process_builder::{Coprod, HNil, impl_step_error, match_error};
+/// use typenum::U0;
+///
+/// #[derive(Debug)]
+/// struct Messages;
+/// impl ProcessMessages for Messages {
+///   type FormMessage = String;
+///   type FinalMessage = String;
+/// }
+///
+/// #[derive(Debug, thiserror::Error)]
+/// #[error("boom")]
+/// struct BoomError;
+///
+/// impl_step_error!(BoomError, U0);
+///
+/// struct FailingFinal;
+/// impl Final for FailingFinal {
+///   type Consumes = HNil;
+///   type FinalMessage = String;
+///   type Error = Coprod![BoomError];
+///
+///   async fn handle(&self, _: HNil) -> Result<String, Self::Error> {
+///     Err(type_process_builder::Coproduct::inject(BoomError))
+///   }
+/// }
+///
+/// # let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+/// # rt.block_on(async {
+/// let process = entry::<HNil, Messages>().end(FailingFinal).build("demo", 0);
+/// let err = process.start_run(HNil, None).await.unwrap_err();
+///
+/// let msg = match_error!(err, {
+///   BoomError => "handled boom",
+///   _ser => "serialization error",
+///   _idx => "invalid step index",
+/// });
+/// assert_eq!(msg, "handled boom");
+/// # });
+/// ```
 #[macro_export]
 macro_rules! match_error {
   ($err:expr, { $pat:pat => $body:expr $(,)? }) => {
