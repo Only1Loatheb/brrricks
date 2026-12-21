@@ -98,7 +98,10 @@ pub trait PreventDuplicateErrorUidInCoproduct<Err>: sealed::Sealed {}
 impl<Err> PreventDuplicateErrorUidInCoproduct<Err> for B0 {}
 
 /// Sealed marker trait for a deduplicated [`Coproduct`] of [`StepError`]s (terminated by [`CNil`]).
-pub trait ErrorCoproduct: crate::sealed::Sealed + sealed::ConvertStepError + Send + Sync + 'static {}
+pub trait ErrorCoproduct:
+  crate::sealed::Sealed + crate::sealed::ErrorStorage + sealed::ConvertStepError + Send + Sync + 'static
+{
+}
 
 impl sealed::ConvertStepError for CNil {
   #[inline(always)]

@@ -2,9 +2,9 @@ use crate::CNil;
 use crate::builder::StepIndex;
 use crate::error_coproduct::contains::CoprodContains;
 use crate::error_coproduct::{ContainsError, ErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
+use crate::sealed::ErrorStorage;
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
-use std::marker::PhantomData;
 
 /// Failed to serialize or deserialize a [`crate::builder::SessionContext`] or
 /// [`crate::builder::FormContext`].
@@ -105,45 +105,51 @@ impl StepError for InvalidStepIndexError {
 /// Library-level errors injected by [`crate::step::Entry`] and present in every process.
 pub type LibraryErrors = crate::Coprod![SerializationError, InvalidStepIndexError];
 
-/// Type-erased, constant-size error returned by process execution, tagged with the
-/// compile-time [`ErrorCoproduct`] `StepErrors` of all possible error types.
+/// Type-erased error returned by process execution, tagged with the compile-time
+/// [`ErrorCoproduct`] `StepErrors` of all possible error types.
+///
+/// Non-empty coproducts store a pointer-sized type-erased error; [`ProcessError<CNil>`] stores
+/// [`core::convert::Infallible`] and is therefore uninhabited and zero-sized.
 pub struct ProcessError<StepErrors: ErrorCoproduct> {
-  inner: anyhow::Error,
-  _marker: PhantomData<StepErrors>,
+  inner: <StepErrors as ErrorStorage>::Inner,
 }
 
 impl<StepErrors: ErrorCoproduct> Debug for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    Debug::fmt(&self.inner, f)
+    Debug::fmt(<StepErrors as ErrorStorage>::borrow(&self.inner), f)
   }
 }
 
 impl<StepErrors: ErrorCoproduct> Display for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    Display::fmt(&self.inner, f)
+    Display::fmt(<StepErrors as ErrorStorage>::borrow(&self.inner), f)
   }
 }
 
 impl<StepErrors: ErrorCoproduct> Error for ProcessError<StepErrors> {
   fn source(&self) -> Option<&(dyn Error + 'static)> {
-    self.inner.source()
+    <StepErrors as ErrorStorage>::borrow(&self.inner).source()
   }
 }
 
 impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
+  fn store_anyhow(err: anyhow::Error) -> Self {
+    Self { inner: <StepErrors as ErrorStorage>::store(err) }
+  }
+
   #[inline(always)]
   pub(crate) fn from_serialization(err: SerializationError) -> Self {
-    Self { inner: anyhow::Error::new(err), _marker: PhantomData }
+    Self::store_anyhow(anyhow::Error::new(err))
   }
 
   #[inline(always)]
   pub(crate) fn invalid_step_index(idx: StepIndex) -> Self {
-    Self { inner: anyhow::Error::new(InvalidStepIndexError(idx)), _marker: PhantomData }
+    Self::store_anyhow(anyhow::Error::new(InvalidStepIndexError(idx)))
   }
 
   #[inline(always)]
   pub(crate) fn from_concrete<E: StepError>(err: E) -> Self {
-    Self { inner: anyhow::Error::new(err), _marker: PhantomData }
+    Self::store_anyhow(anyhow::Error::new(err))
   }
 
   #[inline(always)]
@@ -153,7 +159,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
 
   #[inline(always)]
   pub(crate) fn widen<NextErrors: ErrorCoproduct>(self) -> ProcessError<NextErrors> {
-    ProcessError { inner: self.inner, _marker: PhantomData }
+    ProcessError::<NextErrors>::store_anyhow(<StepErrors as ErrorStorage>::erase(self.inner))
   }
 
   /// Attempts to borrow this error as concrete type `E`.
@@ -164,7 +170,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ContainsError<E>,
   {
-    self.inner.downcast_ref::<E>()
+    <StepErrors as ErrorStorage>::borrow(&self.inner).downcast_ref::<E>()
   }
 
   /// Attempts to take ownership of this error as concrete type `E`, returning `Err(self)` otherwise.
@@ -174,7 +180,7 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ContainsError<E>,
   {
-    self.inner.downcast::<E>().map_err(|inner| Self { inner, _marker: PhantomData })
+    <StepErrors as ErrorStorage>::erase(self.inner).downcast::<E>().map_err(Self::store_anyhow)
   }
 }
 
@@ -185,19 +191,18 @@ where
   /// Peels off the head error type `Head`, returning `Ok(Head)` if it matches or
   /// `Err(ProcessError<Tail>)` with the remaining possible error types.
   pub fn peel(self) -> Result<Head, ProcessError<Tail>> {
-    self.inner.downcast::<Head>().map_err(|inner| ProcessError { inner, _marker: PhantomData })
+    self.inner.downcast::<Head>().map_err(ProcessError::<Tail>::store_anyhow)
   }
 }
 
 impl ProcessError<CNil> {
   /// Proves at compile time that all error variants have been exhaustively handled.
   ///
-  /// Because `ProcessError<CNil>` cannot be constructed, reaching this method means every
-  /// possible error in the process's [`ErrorCoproduct`] has been peeled off. If a new error
-  /// is added to or removed from the process, the compiler will reject the caller's code.
-  #[allow(clippy::unreachable)]
+  /// `ProcessError<CNil>` is uninhabited, so calling this method means every possible error in
+  /// the process's [`ErrorCoproduct`] has been peeled off. If a new error is added to or removed
+  /// from the process, the compiler will reject the caller's code.
   pub fn absurd(self) -> ! {
-    unreachable!("ProcessError<CNil> is uninhabited: {}", self.inner)
+    match self.inner {}
   }
 }
 

@@ -518,5 +518,6 @@ mod size_asserts {
   }
 
   const _: () = assert!(size_of::<ProcessError<Coprod!(NetworkError, OtherError, AnotherError, HugeError)>>() == 8);
-  const _: () = assert!(size_of::<ProcessError<crate::CNil>>() == 8);
+  const _: () = assert!(size_of::<ProcessError<crate::CNil>>() == 0);
+  const _: () = assert!(align_of::<ProcessError<crate::CNil>>() == 1);
 }

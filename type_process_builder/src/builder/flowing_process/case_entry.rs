@@ -1,9 +1,8 @@
 use crate::builder::flowing_process::sealed;
 use crate::builder::{
-  IntermediateRunResult, IntermediateStartOutcome, IntermediateStartResult, ParamList, PreviousRunYieldedAt,
-  ProcessError, StepIndex,
+  IntermediateRunResult, IntermediateStartOutcome, IntermediateStartResult, LibraryErrors, ParamList,
+  PreviousRunYieldedAt, ProcessError, StepIndex,
 };
-use crate::frunk::coproduct::CNil;
 use crate::step::BackToken;
 use crate::step::ProcessMessages;
 use std::marker::PhantomData;
@@ -21,7 +20,7 @@ impl<ProcessBeforeProduces: ParamList, EverProduced: ParamList, Messages: Proces
   type Produces = ProcessBeforeProduces;
   type Messages = Messages;
   type EverProduced = EverProduced; // Includes params produced specific for this case in split
-  type Errors = CNil;
+  type Errors = LibraryErrors;
 
   fn resume_run(
     &self,
