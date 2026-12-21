@@ -1,8 +1,7 @@
 use std::fmt;
 use type_process_builder::builder::*;
-use type_process_builder::frunk::to_ref::ToRef;
-use type_process_builder::step::{Operation, OperationOutcome, ProcessMessages};
-use type_process_builder::{Coprod, HNil, impl_step_error};
+use type_process_builder::step::{Operation, OperationOutcome, ProcessMessages, entry};
+use type_process_builder::{Coprod, HNil, ToRef, impl_step_error};
 use typenum::*;
 
 #[derive(Debug)]

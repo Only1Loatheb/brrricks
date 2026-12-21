@@ -6,15 +6,15 @@ pub(crate) mod process_error;
 pub(crate) mod runnable_process;
 pub(crate) mod split_process;
 
-pub use crate::error_coproduct::{ContainsError, ErrorCoproduct, StepError};
-pub use crate::param_list::{ParamList, ParamValue, SessionContext};
-pub use crate::step::{BackToken, Entry, ProcessMessages, entry};
+pub(crate) use crate::param_list::{ParamList, SessionContext};
+pub(crate) use crate::step::ProcessMessages;
 pub use finalized_process::FinalizedProcess;
 pub(crate) use finalized_split_process::FinalizedSplitProcess;
 pub use finalized_split_process::first_case_of_finalized_split_process::FirstCaseOfFinalizedSplitProcess;
 pub use finalized_split_process::next_case_of_finalized_split_process::NextCaseOfFinalizedSplitProcess;
 pub use flowing_process::FlowingProcess;
 pub(crate) use flowing_process::case_entry;
+#[doc(hidden)]
 pub use flowing_process::case_entry::CaseEntry;
 pub(crate) use flowing_split_process::FlowingSplitProcess;
 pub use flowing_split_process::finalized_case_of_flowing_split_process::FinalizedCaseOfFlowingSplitProcess;
@@ -33,6 +33,13 @@ pub struct PreviousRunYieldedAt(pub StepIndex);
 
 #[derive(PartialEq, Debug, Eq, Clone, Copy, PartialOrd, Ord, Hash)]
 pub struct CurrentRunYieldedAt(pub StepIndex);
+
+impl From<CurrentRunYieldedAt> for PreviousRunYieldedAt {
+  #[inline(always)]
+  fn from(yielded_at: CurrentRunYieldedAt) -> Self {
+    Self(yielded_at.0)
+  }
+}
 
 pub(crate) const WILL_BE_RENUMBERED: StepIndex = StepIndex::MAX;
 

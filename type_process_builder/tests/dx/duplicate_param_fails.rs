@@ -1,8 +1,7 @@
 use serde::{Deserialize, Serialize};
 use type_process_builder::builder::*;
-use type_process_builder::frunk::to_ref::ToRef;
-use type_process_builder::step::{Operation, OperationOutcome, ProcessMessages};
-use type_process_builder::{CNil, HList, HNil, hlist, impl_param_value};
+use type_process_builder::step::{Operation, OperationOutcome, ProcessMessages, entry};
+use type_process_builder::{CNil, HList, HNil, ToRef, hlist, impl_param_value};
 use typenum::*;
 
 #[derive(Deserialize, Serialize)]

@@ -6,12 +6,13 @@ use serde::{Deserialize, Serialize};
 const ExtractMsisdnOperatorAndShortcodeString: Entry<HList![EntryParam], Messages> = entry();
 use std::marker::PhantomData;
 use type_process_builder::builder::*;
-use type_process_builder::frunk::to_ref::ToRef;
+use type_process_builder::error_coproduct::ContainsError;
+use type_process_builder::param_list::{ParamList, SessionContext};
 use type_process_builder::step::{
-  Entry, Final, Form, FormSplitter, FormWithContext, InputValidation, Operation, OperationOutcome, ProcessMessages,
-  Splitter,
+  BackToken, Entry, Final, Form, FormSplitter, FormWithContext, InputValidation, Operation, OperationOutcome,
+  ProcessMessages, Splitter, entry,
 };
-use type_process_builder::{CNil, Coprod, HList, HNil, hlist};
+use type_process_builder::{CNil, Coprod, HList, HNil, ToRef, hlist};
 use typenum::*;
 
 #[derive(Deserialize, Serialize)]
@@ -630,7 +631,7 @@ async fn test_return_error_on_param_missing_from_context(
       let run_outcome = process
         .resume_run(
           &value,
-          PreviousRunYieldedAt(yielded_at.0),
+          PreviousRunYieldedAt::from(yielded_at),
           messages[messages_index],
           Some(&context),
           None::<BackToken>,

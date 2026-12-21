@@ -25,8 +25,9 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 use type_process_builder::builder::{
   CurrentRunYieldedAt, FinalizedProcess, FormContext, PreviousRunYieldedAt, RunOutcome, RunnableProcess,
-  SessionContext, StartRunOutcome,
+  StartRunOutcome,
 };
+use type_process_builder::param_list::SessionContext;
 use type_process_builder::step::{BackToken, ProcessMessages};
 use type_process_builder::{HList, hlist};
 use uuid::Uuid;

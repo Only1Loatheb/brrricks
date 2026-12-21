@@ -1,6 +1,7 @@
 use type_process_builder::builder::{
-  FinalizedProcess, FormContext, PreviousRunYieldedAt, RunOutcome, RunnableProcess, SessionContext, StepIndex,
+  FinalizedProcess, FormContext, PreviousRunYieldedAt, RunOutcome, RunnableProcess, StepIndex,
 };
+use type_process_builder::param_list::SessionContext;
 use type_process_builder::step::{BackToken, ProcessMessages};
 
 pub struct SessionState {

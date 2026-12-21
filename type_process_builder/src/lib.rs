@@ -1,9 +1,8 @@
 //! Type-safe process modelling library with compile-time flow and parameter invariants.
 
-#![cfg_attr(coverage_nightly, feature(coverage_attribute))]
-
 pub mod builder;
 pub mod error_coproduct;
+#[doc(hidden)]
 pub mod frunk;
 pub mod param_list;
 pub mod step;
@@ -13,6 +12,7 @@ mod sealed {
 }
 
 /// Marker traits that conditionally require [`Send`] and [`Sync`] when the `send` feature is enabled.
+#[doc(hidden)]
 pub mod marker {
   /// Marker trait equivalent to [`Send`] when the `send` feature is enabled, and unconditionally
   /// implemented when `send` is disabled (e.g. for single-threaded WASM targets).
@@ -45,7 +45,6 @@ pub mod marker {
 
 pub use frunk::coproduct::{CNil, CoprodInjector, Coproduct};
 pub use frunk::hlist::{HCons, HList, HNil};
-pub use frunk::plucker::{Here, Plucker, There};
 pub use frunk::to_ref::ToRef;
 #[doc(hidden)]
 pub use typenum;

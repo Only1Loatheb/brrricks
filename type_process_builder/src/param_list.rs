@@ -6,11 +6,17 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use typenum::{B0, Unsigned};
 
+#[doc(hidden)]
 pub mod borrow_just;
+#[doc(hidden)]
 pub mod concat;
+#[doc(hidden)]
 pub mod contains;
+#[doc(hidden)]
 pub mod extract;
+#[doc(hidden)]
 pub mod intersect;
+#[doc(hidden)]
 pub mod union;
 
 pub type SessionContext = Vec<u8>;
@@ -117,6 +123,7 @@ impl ParamList for HNil {
   }
 }
 
+#[doc(hidden)]
 #[diagnostic::on_unimplemented(
   message = "cannot include parameter: duplicate parameter UID for `{Param}` found in ParamList",
   note = "Parameter `{Param}` appears multiple times in the parameter list, or multiple parameters share the same UID"

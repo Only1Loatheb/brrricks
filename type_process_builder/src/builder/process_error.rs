@@ -9,7 +9,7 @@ use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::marker::PhantomData;
 
-/// Failed to serialize or deserialize a [`crate::builder::SessionContext`] or
+/// Failed to serialize or deserialize a [`crate::param_list::SessionContext`] or
 /// [`crate::builder::FormContext`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

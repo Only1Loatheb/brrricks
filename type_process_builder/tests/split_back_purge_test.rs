@@ -2,9 +2,9 @@
 mod unit;
 use serde::{Deserialize, Serialize};
 use type_process_builder::builder::*;
-use type_process_builder::frunk::to_ref::ToRef;
+use type_process_builder::param_list::ParamList;
 use type_process_builder::step::*;
-use type_process_builder::{CNil, Coprod, HList, HNil, hlist, impl_param_value};
+use type_process_builder::{CNil, Coprod, HList, HNil, ToRef, hlist, impl_param_value};
 use typenum::*;
 use unit::test_process_messages;
 

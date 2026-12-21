@@ -1,5 +1,6 @@
 use in_memory_process_runner::{SessionState, in_memory_process_runner};
-use type_process_builder::builder::{FinalizedProcess, RunnableProcess, SessionContext, StepIndex};
+use type_process_builder::builder::{FinalizedProcess, RunnableProcess, StepIndex};
+use type_process_builder::param_list::SessionContext;
 use type_process_builder::step::ProcessMessages;
 
 #[cfg(test)]

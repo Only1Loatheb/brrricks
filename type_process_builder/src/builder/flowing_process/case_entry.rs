@@ -8,6 +8,7 @@ use crate::step::ProcessMessages;
 use std::marker::PhantomData;
 
 /// Seeds a split branch with the parameters produced before the split plus the splitter's output for that case.
+#[doc(hidden)]
 #[must_use]
 pub struct CaseEntry<ProcessBeforeProduces, EverProduced, Messages> {
   pub(crate) phantom_data: PhantomData<(ProcessBeforeProduces, EverProduced, Messages)>,

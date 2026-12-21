@@ -4,7 +4,9 @@ use crate::{CNil, Coproduct};
 use std::error::Error;
 use typenum::{B0, Unsigned};
 
+#[doc(hidden)]
 pub mod contains;
+#[doc(hidden)]
 pub mod union;
 
 /// Trait implemented by user-defined step error types so the builder can deduplicate errors
@@ -154,6 +156,7 @@ pub(crate) mod sealed {
   }
 }
 
+#[doc(hidden)]
 #[diagnostic::on_unimplemented(
   message = "cannot include error: duplicate error UID for `{Err}` found in ErrorCoproduct",
   note = "Error `{Err}` appears multiple times in the error coproduct, or multiple errors share the same UID"
