@@ -3,11 +3,15 @@ pub mod split_process_form_splitter;
 pub mod split_process_splitter;
 
 use crate::builder::case_entry::{CaseEntry, case_entry};
+use crate::builder::finalized_split_process::first_case_of_finalized_split_process::FirstCaseOfFinalizedSplitProcess;
+use crate::builder::flowing_split_process::first_case_of_flowing_split_process::FirstCaseOfFlowingSplitProcess;
 use crate::builder::{
-  FinalizedProcess, FirstCaseOfFinalizedSplitProcess, FirstCaseOfFlowingSplitProcess, FlowingProcess,
+  FinalizedProcess, FinalizedSplit, FinalizedSplitProcess, FlowingProcess, FlowingSplit, FlowingSplitProcess,
   WILL_BE_RENUMBERED,
 };
+use crate::error_coproduct::union::CoprodUnion;
 use crate::param_list::concat::Concat;
+use crate::param_list::union::Union;
 
 pub(crate) mod sealed {
   use crate::builder::{
@@ -88,15 +92,24 @@ pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>:
         Self::Messages,
       >,
     ) -> ThisCase,
-  ) -> FirstCaseOfFinalizedSplitProcess<
-    Self::SplitterTagForFirstCase,
-    Self::SplitterProducesForFirstCase,
-    SplitterProducesForOtherCases,
-    Self,
-    ThisCase,
-    ErrorUnionIndices,
-  > {
-    FirstCaseOfFinalizedSplitProcess {
+  ) -> FinalizedSplit<
+    impl FinalizedSplitProcess<
+      SplitterProducesForOtherCases,
+      EntryConsumes = Self::EntryConsumes,
+      ProcessBeforeSplitProduces = Self::ProcessBeforeSplitProduces,
+      SplitterProducesForThisCase = Self::SplitterProducesForFirstCase,
+      SplitterTagForThisCase = Self::SplitterTagForFirstCase,
+      Messages = Self::Messages,
+      ProcessBeforeSplitEverProduced = Self::ProcessBeforeSplitEverProduced,
+      EverProduced = <ThisCase::EverProduced as Union<Self::EverProduced>>::Union,
+      Errors = <ThisCase::Errors as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+    >,
+  >
+  where
+    ThisCase::EverProduced: Union<Self::EverProduced>,
+    ThisCase::Errors: CoprodUnion<Self::Errors, ErrorUnionIndices>,
+  {
+    FinalizedSplit(FirstCaseOfFinalizedSplitProcess::<_, _, _, _, _, ErrorUnionIndices> {
       split_process_before: self,
       case_index: WILL_BE_RENUMBERED,
       this_case: create_case(case_entry::<
@@ -105,7 +118,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>:
         Self::Messages,
       >()),
       phantom_data: Default::default(),
-    }
+    })
   }
 
   fn case_via<
@@ -124,15 +137,24 @@ pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>:
         Self::Messages,
       >,
     ) -> ThisCase,
-  ) -> FirstCaseOfFlowingSplitProcess<
-    Self::SplitterTagForFirstCase,
-    Self::SplitterProducesForFirstCase,
-    SplitterProducesForOtherCases,
-    Self,
-    ThisCase,
-    ErrorUnionIndices,
-  > {
-    FirstCaseOfFlowingSplitProcess {
+  ) -> FlowingSplit<
+    impl FlowingSplitProcess<
+      SplitterProducesForOtherCases,
+      EntryConsumes = Self::EntryConsumes,
+      ProcessBeforeSplitProduces = Self::ProcessBeforeSplitProduces,
+      SplitterProducesForThisCase = Self::SplitterProducesForFirstCase,
+      EveryFlowingCaseProduces = ThisCase::Produces,
+      Messages = Self::Messages,
+      ProcessBeforeSplitEverProduced = Self::ProcessBeforeSplitEverProduced,
+      EverProduced = <ThisCase::EverProduced as Union<Self::EverProduced>>::Union,
+      Errors = <ThisCase::Errors as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+    >,
+  >
+  where
+    ThisCase::EverProduced: Union<Self::EverProduced>,
+    ThisCase::Errors: CoprodUnion<Self::Errors, ErrorUnionIndices>,
+  {
+    FlowingSplit(FirstCaseOfFlowingSplitProcess::<Self::SplitterTagForFirstCase, _, _, _, _, ErrorUnionIndices> {
       split_process_before: self,
       case_index: WILL_BE_RENUMBERED,
       this_case: create_case(case_entry::<
@@ -141,7 +163,7 @@ pub trait SplitProcess<SplitterProducesForOtherCases: MaybeSend + MaybeSync>:
         Self::Messages,
       >()),
       phantom_data: Default::default(),
-    }
+    })
   }
 }
 

@@ -1,12 +1,10 @@
 use crate::builder::IntoProcessError;
-use crate::builder::case_entry::{CaseEntry, case_entry};
 use crate::builder::flowing_split_process::sealed;
 use crate::builder::{
-  FinalizedCaseOfFlowingSplitProcess, FinalizedProcess, FlowingCaseOfFlowingSplitProcess, FlowingProcess,
-  IntermediateFinalizedSplitOutcome, IntermediateFinalizedSplitStartOutcome, IntermediateFlowingSplitOutcome,
-  IntermediateFlowingSplitResult, IntermediateFlowingSplitStartOutcome, IntermediateFlowingSplitStartResult,
-  IntermediateRunOutcome, IntermediateStartOutcome, ParamList, PreviousRunYieldedAt, SplitProcess, StepIndex,
-  WILL_BE_RENUMBERED,
+  FlowingProcess, IntermediateFinalizedSplitOutcome, IntermediateFinalizedSplitStartOutcome,
+  IntermediateFlowingSplitOutcome, IntermediateFlowingSplitResult, IntermediateFlowingSplitStartOutcome,
+  IntermediateFlowingSplitStartResult, IntermediateRunOutcome, IntermediateStartOutcome, ParamList,
+  PreviousRunYieldedAt, SplitProcess, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
 use crate::frunk::coproduct::Coproduct;
@@ -17,7 +15,7 @@ use crate::step::BackToken;
 use std::marker::PhantomData;
 
 #[must_use]
-pub struct FirstCaseOfFlowingSplitProcess<
+pub(crate) struct FirstCaseOfFlowingSplitProcess<
   ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForThisCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces>,
   SplitterProducesForOtherCases: MaybeSend + MaybeSync,
@@ -33,106 +31,6 @@ pub struct FirstCaseOfFlowingSplitProcess<
   pub(crate) phantom_data:
     PhantomData<(ThisTag, SplitterProducesForThisCase, SplitterProducesForOtherCases, ErrorUnionIndices)>,
 }
-
-impl<
-  NextTag: MaybeSend + MaybeSync,
-  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
-  ProcessBefore: SplitProcess<Coproduct<(NextTag, SplitterProducesForNextCase), SplitterProducesForOtherCases>>,
-  SplitterProducesForNextCase: ParamList + Concat<ProcessBefore::ProcessBeforeSplitProduces> + Concat<ProcessBefore::ProcessBeforeSplitEverProduced>,
-  ThisCase: FlowingProcess<
-      EntryConsumes = <ProcessBefore::SplitterProducesForFirstCase as Concat<
-        ProcessBefore::ProcessBeforeSplitProduces,
-      >>::Concatenated,
-      Messages = ProcessBefore::Messages,
-    >,
-  ErrorUnionIndices: MaybeSync + MaybeSend,
->
-  FirstCaseOfFlowingSplitProcess<
-    ProcessBefore::SplitterTagForFirstCase,
-    ProcessBefore::SplitterProducesForFirstCase,
-    Coproduct<(NextTag, SplitterProducesForNextCase), SplitterProducesForOtherCases>,
-    ProcessBefore,
-    ThisCase,
-    ErrorUnionIndices,
-  >
-where
-  ThisCase::EverProduced: Union<ProcessBefore::EverProduced>,
-  ThisCase::Errors: CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>,
-{
-  pub fn case_end<
-    NextCase: FinalizedProcess<
-      EntryConsumes=<SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-      Messages = ProcessBefore::Messages,
-    >,
-    NextErrorIndices: MaybeSync + MaybeSend,
-  >(
-    self,
-    _assumed_tag: NextTag,
-    create_case: impl FnOnce(CaseEntry<
-      <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-      <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitEverProduced>>::Concatenated,
-      ProcessBefore::Messages,
-    >) -> NextCase,
-  ) -> FinalizedCaseOfFlowingSplitProcess<
-    NextTag,
-    SplitterProducesForNextCase,
-    SplitterProducesForOtherCases,
-    Self,
-    NextCase,
-    NextErrorIndices,
-  >
-{
-    FinalizedCaseOfFlowingSplitProcess {
-      split_process_before: self,
-      case_index: WILL_BE_RENUMBERED,
-      this_case: create_case(case_entry::<
-        <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-        <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitEverProduced>>::Concatenated,
-        ProcessBefore::Messages,
-      >()),
-      phantom_data: Default::default(),
-    }
-  }
-
-  pub fn case_via<
-    NextCase: FlowingProcess<
-      EntryConsumes=
-        <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-      Messages = ProcessBefore::Messages,
-    >,
-    Indices: MaybeSync + MaybeSend,
-    NextErrorIndices: MaybeSync + MaybeSend,
-  >(
-    self,
-    _assumed_tag: NextTag,
-    create_case: impl FnOnce(CaseEntry<
-      <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-      <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitEverProduced>>::Concatenated,
-      ProcessBefore::Messages,
-    >) -> NextCase,
-  ) -> FlowingCaseOfFlowingSplitProcess<
-    NextTag,
-    SplitterProducesForNextCase,
-    SplitterProducesForOtherCases,
-    Self,
-    NextCase,
-    Indices,
-    NextErrorIndices,
-  >
-{
-    FlowingCaseOfFlowingSplitProcess {
-      split_process_before: self,
-      case_index: WILL_BE_RENUMBERED,
-      this_case: create_case(case_entry::<
-        <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitProduces>>::Concatenated,
-        <SplitterProducesForNextCase as Concat<ProcessBefore::ProcessBeforeSplitEverProduced>>::Concatenated,
-        ProcessBefore::Messages,
-      >()),
-      phantom_data: Default::default(),
-    }
-  }
-}
-
 impl<
   ThisTag: MaybeSend + MaybeSync,
   SplitterProducesForOtherCases: MaybeSend + MaybeSync,

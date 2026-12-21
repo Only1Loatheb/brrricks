@@ -9,18 +9,16 @@ pub(crate) mod split_process;
 pub(crate) use crate::param_list::{ParamList, SessionContext};
 pub(crate) use crate::step::ProcessMessages;
 pub use finalized_process::FinalizedProcess;
-pub(crate) use finalized_split_process::FinalizedSplitProcess;
-pub use finalized_split_process::first_case_of_finalized_split_process::FirstCaseOfFinalizedSplitProcess;
-pub use finalized_split_process::next_case_of_finalized_split_process::NextCaseOfFinalizedSplitProcess;
+pub use finalized_split_process::FinalizedSplit;
+#[doc(hidden)]
+pub use finalized_split_process::FinalizedSplitProcess;
 pub use flowing_process::FlowingProcess;
 pub(crate) use flowing_process::case_entry;
 #[doc(hidden)]
 pub use flowing_process::case_entry::CaseEntry;
-pub(crate) use flowing_split_process::FlowingSplitProcess;
-pub use flowing_split_process::finalized_case_of_flowing_split_process::FinalizedCaseOfFlowingSplitProcess;
-pub use flowing_split_process::first_case_of_flowing_split_process::FirstCaseOfFlowingSplitProcess;
-pub use flowing_split_process::flowing_case_of_finalized_split_process::FlowingCaseOfFinalizedSplitProcess;
-pub use flowing_split_process::flowing_case_of_flowing_split_process::FlowingCaseOfFlowingSplitProcess;
+pub use flowing_split_process::FlowingSplit;
+#[doc(hidden)]
+pub use flowing_split_process::FlowingSplitProcess;
 pub(crate) use process_error::IntoProcessError;
 pub use process_error::{InvalidStepIndexError, LibraryErrors, ProcessError, SerializationError};
 pub use runnable_process::RunnableProcess;
