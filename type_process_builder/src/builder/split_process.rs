@@ -31,7 +31,7 @@ pub(crate) mod sealed {
     type Messages: ProcessMessages;
     type ProcessBeforeSplitEverProduced: ParamList;
     type EverProduced: ParamList;
-    type Errors: ErrorCoproduct;
+    type Errors: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage;
 
     fn resume_run(
       &self,

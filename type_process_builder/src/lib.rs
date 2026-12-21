@@ -19,18 +19,16 @@ mod sealed {
   pub trait ErrorStorage {
     type Inner: Send + Sync + Unpin + 'static;
 
-    fn store(err: anyhow::Error) -> Self::Inner;
     fn erase(inner: Self::Inner) -> anyhow::Error;
     fn borrow(inner: &Self::Inner) -> &anyhow::Error;
   }
 
+  pub trait NonEmptyErrorStorage: ErrorStorage<Inner = anyhow::Error> {}
+
+  impl<H, T> NonEmptyErrorStorage for Coproduct<H, T> {}
+
   impl ErrorStorage for CNil {
     type Inner = core::convert::Infallible;
-
-    #[allow(clippy::unreachable)]
-    fn store(_err: anyhow::Error) -> Self::Inner {
-      unreachable!("ProcessError<CNil> cannot store an error")
-    }
 
     #[inline(always)]
     fn erase(inner: Self::Inner) -> anyhow::Error {
@@ -45,11 +43,6 @@ mod sealed {
 
   impl<H, T> ErrorStorage for Coproduct<H, T> {
     type Inner = anyhow::Error;
-
-    #[inline(always)]
-    fn store(err: anyhow::Error) -> Self::Inner {
-      err
-    }
 
     #[inline(always)]
     fn erase(inner: Self::Inner) -> anyhow::Error {

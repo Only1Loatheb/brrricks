@@ -10,7 +10,7 @@ mod sealed {
 }
 
 pub trait IfNotKeepError<Head, Tail, Index>: sealed::Sealed {
-  type Union: ErrorCoproduct;
+  type Union: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage;
 }
 
 impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> IfNotKeepError<Head, Tail, ()> for B0
@@ -20,17 +20,17 @@ where
   type Union = Coproduct<Head, Tail>;
 }
 
-impl<Head: StepError, Tail: ErrorCoproduct + CoprodInjector<Head, Index>, Index> IfNotKeepError<Head, Tail, Index>
-  for B1
+impl<Head: StepError, Tail: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage + CoprodInjector<Head, Index>, Index>
+  IfNotKeepError<Head, Tail, Index> for B1
 {
   type Union = Tail;
 }
 
 pub trait CoprodUnion<RHS: ErrorCoproduct, Indices>: ErrorCoproduct {
-  type Union: ErrorCoproduct;
+  type Union: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage;
 }
 
-impl<RHS: ErrorCoproduct> CoprodUnion<RHS, CNil> for CNil {
+impl<RHS: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage> CoprodUnion<RHS, CNil> for CNil {
   type Union = RHS;
 }
 

@@ -85,7 +85,9 @@ mod sealed {
   impl Sealed for typenum::B0 {}
 
   pub trait ConvertStepError {
-    fn into_process_error<Target: ErrorCoproduct>(self) -> crate::builder::ProcessError<Target>;
+    fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
+      self,
+    ) -> crate::builder::ProcessError<Target>;
   }
 }
 
@@ -105,7 +107,9 @@ pub trait ErrorCoproduct:
 
 impl sealed::ConvertStepError for CNil {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct>(self) -> crate::builder::ProcessError<Target> {
+  fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
+    self,
+  ) -> crate::builder::ProcessError<Target> {
     match self {}
   }
 }
@@ -117,7 +121,9 @@ where
   <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
 {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct>(self) -> crate::builder::ProcessError<Target> {
+  fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
+    self,
+  ) -> crate::builder::ProcessError<Target> {
     match self {
       Coproduct::Inl(h) => crate::builder::ProcessError::from_concrete(h),
       Coproduct::Inr(t) => t.into_process_error(),
@@ -131,6 +137,11 @@ impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ErrorCoproduc
 }
 
 /// Marker trait proving that [`ErrorCoproduct`] `Self` contains step error `E`.
-pub trait ContainsError<E: StepError>: ErrorCoproduct {}
+pub trait ContainsError<E: StepError>: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage {}
 
-impl<E: StepError, C: ErrorCoproduct + CoprodContains<E, IsContained = typenum::B1>> ContainsError<E> for C {}
+impl<
+  E: StepError,
+  C: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage + CoprodContains<E, IsContained = typenum::B1>,
+> ContainsError<E> for C
+{
+}

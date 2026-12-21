@@ -194,16 +194,16 @@ async fn test_linear_error_accumulation_and_deduplication() {
   assert_eq!(format!("{err}"), "db error: op_a");
   assert!(err.source().is_none());
 
-  // Exhaustive handling via peel() + CNil absurd()
+  // Exhaustive handling via peel()
   let db = match err.peel() {
     Ok(NetworkError(_)) => panic!("unexpected NetworkError"),
     Err(rem) => match rem.peel() {
       Ok(db) => db,
       Err(rem) => match rem.peel() {
         Ok(ser) => panic!("unexpected SerializationError: {ser}"),
-        Err(rem) => match rem.peel() {
+        Err(rem) => match rem.peel_last() {
           Ok(idx) => panic!("unexpected InvalidStepIndexError: {idx}"),
-          Err(cnil) => cnil.absurd(),
+          Err(rem) => panic!("unexpected remaining error: {rem}"),
         },
       },
     },
@@ -479,7 +479,7 @@ async fn test_infallible_process_has_library_errors() {
 
   let idx_err = process.resume_run(&empty_ctx(), PreviousRunYieldedAt(999), "", None, None).await.unwrap_err();
   assert!(idx_err.to_string().contains("invalid step index: 999"));
-  let idx = idx_err.peel().unwrap_err().peel().unwrap_or_else(|cnil| cnil.absurd());
+  let idx = idx_err.peel().unwrap_err().peel_last().unwrap_or_else(|rem| panic!("unexpected remaining error: {rem}"));
   assert_eq!(idx.0, 999);
 
   let ser_err = type_process_builder::builder::SerializationError::DeserializeUnexpectedEnd;

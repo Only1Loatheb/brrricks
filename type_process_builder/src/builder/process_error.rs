@@ -2,7 +2,7 @@ use crate::CNil;
 use crate::builder::StepIndex;
 use crate::error_coproduct::contains::CoprodContains;
 use crate::error_coproduct::{ContainsError, ErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
-use crate::sealed::ErrorStorage;
+use crate::sealed::{ErrorStorage, NonEmptyErrorStorage};
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 
@@ -133,33 +133,9 @@ impl<StepErrors: ErrorCoproduct> Error for ProcessError<StepErrors> {
 }
 
 impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
-  fn store_anyhow(err: anyhow::Error) -> Self {
-    Self { inner: <StepErrors as ErrorStorage>::store(err) }
-  }
-
   #[inline(always)]
-  pub(crate) fn from_serialization(err: SerializationError) -> Self {
-    Self::store_anyhow(anyhow::Error::new(err))
-  }
-
-  #[inline(always)]
-  pub(crate) fn invalid_step_index(idx: StepIndex) -> Self {
-    Self::store_anyhow(anyhow::Error::new(InvalidStepIndexError(idx)))
-  }
-
-  #[inline(always)]
-  pub(crate) fn from_concrete<E: StepError>(err: E) -> Self {
-    Self::store_anyhow(anyhow::Error::new(err))
-  }
-
-  #[inline(always)]
-  pub(crate) fn from_step_error<E: ErrorCoproduct>(err: E) -> Self {
-    err.into_process_error()
-  }
-
-  #[inline(always)]
-  pub(crate) fn widen<NextErrors: ErrorCoproduct>(self) -> ProcessError<NextErrors> {
-    ProcessError::<NextErrors>::store_anyhow(<StepErrors as ErrorStorage>::erase(self.inner))
+  pub(crate) fn widen<NextErrors: ErrorCoproduct + NonEmptyErrorStorage>(self) -> ProcessError<NextErrors> {
+    ProcessError { inner: <StepErrors as ErrorStorage>::erase(self.inner) }
   }
 
   /// Attempts to borrow this error as concrete type `E`.
@@ -172,6 +148,32 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   {
     <StepErrors as ErrorStorage>::borrow(&self.inner).downcast_ref::<E>()
   }
+}
+
+impl<StepErrors: ErrorCoproduct + NonEmptyErrorStorage> ProcessError<StepErrors> {
+  fn from_erased(err: anyhow::Error) -> Self {
+    Self { inner: err }
+  }
+
+  #[inline(always)]
+  pub(crate) fn from_serialization(err: SerializationError) -> Self {
+    Self::from_erased(anyhow::Error::new(err))
+  }
+
+  #[inline(always)]
+  pub(crate) fn invalid_step_index(idx: StepIndex) -> Self {
+    Self::from_erased(anyhow::Error::new(InvalidStepIndexError(idx)))
+  }
+
+  #[inline(always)]
+  pub(crate) fn from_concrete<E: StepError>(err: E) -> Self {
+    Self::from_erased(anyhow::Error::new(err))
+  }
+
+  #[inline(always)]
+  pub(crate) fn from_step_error<E: ErrorCoproduct>(err: E) -> Self {
+    err.into_process_error()
+  }
 
   /// Attempts to take ownership of this error as concrete type `E`, returning `Err(self)` otherwise.
   ///
@@ -180,60 +182,63 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
   where
     StepErrors: ContainsError<E>,
   {
-    <StepErrors as ErrorStorage>::erase(self.inner).downcast::<E>().map_err(Self::store_anyhow)
+    <StepErrors as ErrorStorage>::erase(self.inner).downcast::<E>().map_err(Self::from_erased)
   }
 }
 
-impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ProcessError<crate::Coproduct<Head, Tail>>
+impl<Head, Second, Rest> ProcessError<crate::Coproduct<Head, crate::Coproduct<Second, Rest>>>
 where
-  <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
+  Head: StepError,
+  crate::Coproduct<Second, Rest>: ErrorCoproduct + NonEmptyErrorStorage + CoprodContains<Head>,
+  <crate::Coproduct<Second, Rest> as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
 {
   /// Peels off the head error type `Head`, returning `Ok(Head)` if it matches or
-  /// `Err(ProcessError<Tail>)` with the remaining possible error types.
-  pub fn peel(self) -> Result<Head, ProcessError<Tail>> {
-    self.inner.downcast::<Head>().map_err(ProcessError::<Tail>::store_anyhow)
+  /// `Err(ProcessError<Coproduct<Second, Rest>>)` with the remaining possible error types.
+  pub fn peel(self) -> Result<Head, ProcessError<crate::Coproduct<Second, Rest>>> {
+    self.inner.downcast::<Head>().map_err(ProcessError::from_erased)
   }
 }
 
-impl ProcessError<CNil> {
-  /// Proves at compile time that all error variants have been exhaustively handled.
+impl<Head: StepError> ProcessError<crate::Coproduct<Head, CNil>> {
+  /// Consumes the last remaining error type `Head`, returning `Err(self)` if the stored error
+  /// does not match (which can only happen if the error-coproduct invariant is broken).
   ///
-  /// `ProcessError<CNil>` is uninhabited, so calling this method means every possible error in
-  /// the process's [`ErrorCoproduct`] has been peeled off. If a new error is added to or removed
-  /// from the process, the compiler will reject the caller's code.
-  pub fn absurd(self) -> ! {
-    match self.inner {}
+  /// Available only when exactly one error variant remains, so adding or removing error variants
+  /// makes existing peeling chains fail to compile instead of silently falling into the `Err`
+  /// branch.
+  pub fn peel_last(self) -> Result<Head, Self> {
+    self.inner.downcast::<Head>().map_err(|inner| Self { inner })
   }
 }
 
 pub(crate) trait IntoProcessError<T>: Sized {
-  fn into_process_err<Next: ErrorCoproduct>(self) -> Result<T, ProcessError<Next>>;
+  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>>;
 }
 
 impl<T, E: ErrorCoproduct> IntoProcessError<T> for Result<T, ProcessError<E>> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::widen)
   }
 }
 
 impl<T, E: ErrorCoproduct> IntoProcessError<T> for Result<T, E> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::from_step_error)
   }
 }
 
 impl<T> IntoProcessError<T> for Result<T, SerializationError> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::from_serialization)
   }
 }
 
 impl<T> IntoProcessError<T> for Result<T, postcard::Error> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(|err| ProcessError::from_serialization(SerializationError::from_postcard(err)))
   }
 }
