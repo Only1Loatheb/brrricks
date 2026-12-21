@@ -1,5 +1,7 @@
 //! Type-safe process modelling library with compile-time flow and parameter invariants.
 
+#![cfg_attr(coverage_nightly, feature(coverage_attribute))]
+
 pub mod builder;
 pub mod error_coproduct;
 pub mod frunk;

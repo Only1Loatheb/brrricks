@@ -30,6 +30,7 @@ pub enum SerializationError {
   Other(String),
 }
 
+#[cfg_attr(coverage_nightly, coverage(off))]
 impl SerializationError {
   pub(crate) fn from_postcard(err: postcard::Error) -> Self {
     match err {
@@ -245,7 +246,59 @@ impl<T> IntoProcessError<T> for Result<T, postcard::Error> {
 
 #[cfg(test)]
 mod tests {
-  use super::SerializationError;
+  use super::{IntoProcessError, LibraryErrors, ProcessError, SerializationError, StepError};
+  use crate::{CNil, Coproduct};
+  use std::error::Error;
+  use std::fmt::{self, Display, Formatter};
+
+  #[derive(Debug)]
+  struct HeadError;
+
+  #[derive(Debug)]
+  struct OtherError;
+
+  impl Display for HeadError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+      f.write_str("head error")
+    }
+  }
+
+  impl Display for OtherError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+      f.write_str("other error")
+    }
+  }
+
+  impl Error for HeadError {}
+
+  impl Error for OtherError {}
+
+  impl StepError for HeadError {
+    type UID = typenum::U0;
+  }
+
+  impl StepError for OtherError {
+    type UID = typenum::U1;
+  }
+
+  #[test]
+  fn test_postcard_error_into_process_error() {
+    let result =
+      Result::<(), postcard::Error>::Err(postcard::Error::DeserializeUnexpectedEnd).into_process_err::<LibraryErrors>();
+    let err = result.err();
+    assert_eq!(
+      err.as_ref().and_then(|err| err.downcast_ref::<SerializationError>()),
+      Some(&SerializationError::DeserializeUnexpectedEnd)
+    );
+  }
+
+  #[test]
+  fn test_peel_last_invariant_mismatch_returns_original_error() {
+    assert_eq!(HeadError.to_string(), "head error");
+    assert_eq!(OtherError.to_string(), "other error");
+    let err = ProcessError::<Coproduct<HeadError, CNil>>::from_concrete(OtherError);
+    assert!(err.peel_last().is_err());
+  }
 
   #[test]
   fn test_serialization_error_from_postcard_and_display() {

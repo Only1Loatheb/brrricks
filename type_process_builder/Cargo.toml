@@ -36,6 +36,9 @@ ui_test = "0.30"
 public-api = { version = "0.52", default-features = false }
 rustdoc-json = "0.9"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage_nightly)'] }
+
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
