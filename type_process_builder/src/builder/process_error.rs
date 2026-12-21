@@ -297,7 +297,18 @@ mod tests {
     assert_eq!(HeadError.to_string(), "head error");
     assert_eq!(OtherError.to_string(), "other error");
     let err = ProcessError::<Coproduct<HeadError, CNil>>::from_concrete(OtherError);
-    assert!(err.peel_last().is_err());
+    assert_eq!(err.peel_last().err().map(|remaining| remaining.to_string()), Some(String::from("other error")));
+  }
+
+  #[cfg(feature = "send")]
+  #[test]
+  fn test_process_error_unwind_safe() {
+    fn assert_unwind<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
+    fn generic<E: crate::error_coproduct::ErrorCoproduct>() {
+      assert_unwind::<ProcessError<E>>();
+    }
+    generic::<LibraryErrors>();
+    assert_unwind::<ProcessError<LibraryErrors>>();
   }
 
   #[test]

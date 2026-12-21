@@ -80,7 +80,7 @@ macro_rules! impl_step_error {
 
 pub(crate) mod sealed {
   use super::{ErrorCoproduct, StepError};
-  use crate::{CNil, Coproduct, MaybeSend, MaybeSync};
+  use crate::{CNil, Coproduct, MaybeSend, MaybeSync, MaybeUnwindSafe};
   use std::fmt::{self, Debug, Display, Formatter};
 
   pub trait Sealed {}
@@ -151,7 +151,7 @@ pub(crate) mod sealed {
 
   #[doc(hidden)]
   pub trait ErrorStorage {
-    type Inner: MaybeSend + MaybeSync + Unpin + 'static;
+    type Inner: MaybeSend + MaybeSync + MaybeUnwindSafe + Unpin + 'static;
 
     fn erase(inner: Self::Inner) -> ErasedError;
     fn borrow(inner: &Self::Inner) -> &ErasedError;
