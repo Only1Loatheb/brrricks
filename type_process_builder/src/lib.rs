@@ -7,53 +7,7 @@ pub mod param_list;
 pub mod step;
 
 mod sealed {
-  use crate::{CNil, Coproduct};
-
   pub trait Sealed {}
-
-  /// Selects the payload type of [`crate::builder::ProcessError`].
-  ///
-  /// `CNil` is represented by [`core::convert::Infallible`] so that `ProcessError<CNil>` is
-  /// uninhabited; non-empty error coproducts store a type-erased error.
-  #[doc(hidden)]
-  pub trait ErrorStorage {
-    type Inner: Send + Sync + Unpin + 'static;
-
-    fn erase(inner: Self::Inner) -> anyhow::Error;
-    fn borrow(inner: &Self::Inner) -> &anyhow::Error;
-  }
-
-  pub trait NonEmptyErrorStorage: ErrorStorage<Inner = anyhow::Error> {}
-
-  impl<H, T> NonEmptyErrorStorage for Coproduct<H, T> {}
-
-  impl ErrorStorage for CNil {
-    type Inner = core::convert::Infallible;
-
-    #[inline(always)]
-    fn erase(inner: Self::Inner) -> anyhow::Error {
-      match inner {}
-    }
-
-    #[inline(always)]
-    fn borrow(inner: &Self::Inner) -> &anyhow::Error {
-      match *inner {}
-    }
-  }
-
-  impl<H, T> ErrorStorage for Coproduct<H, T> {
-    type Inner = anyhow::Error;
-
-    #[inline(always)]
-    fn erase(inner: Self::Inner) -> anyhow::Error {
-      inner
-    }
-
-    #[inline(always)]
-    fn borrow(inner: &Self::Inner) -> &anyhow::Error {
-      inner
-    }
-  }
 }
 
 /// Marker trait equivalent to [`Send`] when the `send` feature is enabled, and unconditionally

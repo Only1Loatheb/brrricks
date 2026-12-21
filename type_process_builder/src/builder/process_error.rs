@@ -1,8 +1,8 @@
 use crate::CNil;
 use crate::builder::StepIndex;
 use crate::error_coproduct::contains::CoprodContains;
+use crate::error_coproduct::sealed::{ErasedError, ErrorStorage, NonEmptyErrorStorage};
 use crate::error_coproduct::{ContainsError, ErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
-use crate::sealed::{ErrorStorage, NonEmptyErrorStorage};
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
 
@@ -151,23 +151,23 @@ impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
 }
 
 impl<StepErrors: ErrorCoproduct + NonEmptyErrorStorage> ProcessError<StepErrors> {
-  fn from_erased(err: anyhow::Error) -> Self {
+  fn from_erased(err: ErasedError) -> Self {
     Self { inner: err }
   }
 
   #[inline(always)]
   pub(crate) fn from_serialization(err: SerializationError) -> Self {
-    Self::from_erased(anyhow::Error::new(err))
+    Self::from_erased(ErasedError::new(err))
   }
 
   #[inline(always)]
   pub(crate) fn invalid_step_index(idx: StepIndex) -> Self {
-    Self::from_erased(anyhow::Error::new(InvalidStepIndexError(idx)))
+    Self::from_erased(ErasedError::new(InvalidStepIndexError(idx)))
   }
 
   #[inline(always)]
   pub(crate) fn from_concrete<E: StepError>(err: E) -> Self {
-    Self::from_erased(anyhow::Error::new(err))
+    Self::from_erased(ErasedError::new(err))
   }
 
   #[inline(always)]

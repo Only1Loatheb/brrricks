@@ -17,7 +17,7 @@ pub(crate) mod sealed {
     type EntryConsumes: ParamList;
     type Messages: ProcessMessages;
     type EverProduced: ParamList;
-    type Errors: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage;
+    type Errors: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
 
     fn resume_run(
       &self,

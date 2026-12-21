@@ -1,5 +1,5 @@
 use crate::error_coproduct::contains::CoprodContains;
-use crate::{CNil, Coproduct};
+use crate::{CNil, Coproduct, MaybeSend, MaybeSync};
 use std::error::Error;
 use typenum::{B0, Unsigned};
 
@@ -12,7 +12,7 @@ pub mod union;
 /// Use [`crate::impl_step_error!`] to implement this trait and check for duplicate UIDs at compile time.
 /// `U0` and `U1` are reserved for built-in [`crate::builder::SerializationError`] and
 /// [`crate::builder::InvalidStepIndexError`]; [`crate::impl_step_error!`] offsets user UIDs by `+2` automatically.
-pub trait StepError: Error + Send + Sync + 'static {
+pub trait StepError: Error + MaybeSend + MaybeSync + 'static {
   type UID: Unsigned;
 }
 
@@ -78,16 +78,119 @@ macro_rules! impl_step_error {
   };
 }
 
-mod sealed {
-  use super::ErrorCoproduct;
+pub(crate) mod sealed {
+  use super::{ErrorCoproduct, StepError};
+  use crate::{CNil, Coproduct, MaybeSend, MaybeSync};
+  use std::fmt::{self, Debug, Display, Formatter};
 
   pub trait Sealed {}
   impl Sealed for typenum::B0 {}
 
+  #[cfg(feature = "send")]
+  pub struct ErasedError(anyhow::Error);
+
+  #[cfg(not(feature = "send"))]
+  pub struct ErasedError(Box<dyn std::error::Error + 'static>);
+
+  #[cfg(feature = "send")]
+  impl ErasedError {
+    #[inline(always)]
+    pub fn new<E: StepError>(err: E) -> Self {
+      Self(anyhow::Error::new(err))
+    }
+
+    #[inline(always)]
+    pub fn downcast_ref<E: StepError>(&self) -> Option<&E> {
+      self.0.downcast_ref::<E>()
+    }
+
+    #[inline(always)]
+    pub fn downcast<E: StepError>(self) -> Result<E, Self> {
+      self.0.downcast::<E>().map_err(Self)
+    }
+  }
+
+  #[cfg(not(feature = "send"))]
+  impl ErasedError {
+    #[inline(always)]
+    pub fn new<E: StepError>(err: E) -> Self {
+      Self(Box::new(err))
+    }
+
+    #[inline(always)]
+    pub fn downcast_ref<E: StepError>(&self) -> Option<&E> {
+      self.0.downcast_ref::<E>()
+    }
+
+    #[inline(always)]
+    pub fn downcast<E: StepError>(self) -> Result<E, Self> {
+      match self.0.downcast::<E>() {
+        Ok(err) => Ok(*err),
+        Err(err) => Err(Self(err)),
+      }
+    }
+  }
+
+  impl Debug for ErasedError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+      Debug::fmt(&self.0, f)
+    }
+  }
+
+  impl Display for ErasedError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+      Display::fmt(&self.0, f)
+    }
+  }
+
+  impl std::error::Error for ErasedError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+      self.0.source()
+    }
+  }
+
+  #[doc(hidden)]
+  pub trait ErrorStorage {
+    type Inner: MaybeSend + MaybeSync + Unpin + 'static;
+
+    fn erase(inner: Self::Inner) -> ErasedError;
+    fn borrow(inner: &Self::Inner) -> &ErasedError;
+  }
+
+  pub trait NonEmptyErrorStorage: ErrorStorage<Inner = ErasedError> {}
+
+  impl<H, T> NonEmptyErrorStorage for Coproduct<H, T> {}
+
+  impl ErrorStorage for CNil {
+    type Inner = core::convert::Infallible;
+
+    #[inline(always)]
+    fn erase(inner: Self::Inner) -> ErasedError {
+      match inner {}
+    }
+
+    #[inline(always)]
+    fn borrow(inner: &Self::Inner) -> &ErasedError {
+      match *inner {}
+    }
+  }
+
+  impl<H, T> ErrorStorage for Coproduct<H, T> {
+    type Inner = ErasedError;
+
+    #[inline(always)]
+    fn erase(inner: Self::Inner) -> ErasedError {
+      inner
+    }
+
+    #[inline(always)]
+    fn borrow(inner: &Self::Inner) -> &ErasedError {
+      inner
+    }
+  }
+
   pub trait ConvertStepError {
-    fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
-      self,
-    ) -> crate::builder::ProcessError<Target>;
+    fn into_process_error<Target: ErrorCoproduct + NonEmptyErrorStorage>(self) -> crate::builder::ProcessError<Target>;
   }
 }
 
@@ -101,13 +204,18 @@ impl<Err> PreventDuplicateErrorUidInCoproduct<Err> for B0 {}
 
 /// Sealed marker trait for a deduplicated [`Coproduct`] of [`StepError`]s (terminated by [`CNil`]).
 pub trait ErrorCoproduct:
-  crate::sealed::Sealed + crate::sealed::ErrorStorage + sealed::ConvertStepError + Send + Sync + 'static
+  crate::sealed::Sealed
+  + crate::error_coproduct::sealed::ErrorStorage
+  + sealed::ConvertStepError
+  + MaybeSend
+  + MaybeSync
+  + 'static
 {
 }
 
 impl sealed::ConvertStepError for CNil {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
+  fn into_process_error<Target: ErrorCoproduct + sealed::NonEmptyErrorStorage>(
     self,
   ) -> crate::builder::ProcessError<Target> {
     match self {}
@@ -121,7 +229,7 @@ where
   <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
 {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage>(
+  fn into_process_error<Target: ErrorCoproduct + sealed::NonEmptyErrorStorage>(
     self,
   ) -> crate::builder::ProcessError<Target> {
     match self {
@@ -137,11 +245,9 @@ impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ErrorCoproduc
 }
 
 /// Marker trait proving that [`ErrorCoproduct`] `Self` contains step error `E`.
-pub trait ContainsError<E: StepError>: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage {}
+pub trait ContainsError<E: StepError>: ErrorCoproduct + sealed::NonEmptyErrorStorage {}
 
-impl<
-  E: StepError,
-  C: ErrorCoproduct + crate::sealed::NonEmptyErrorStorage + CoprodContains<E, IsContained = typenum::B1>,
-> ContainsError<E> for C
+impl<E: StepError, C: ErrorCoproduct + sealed::NonEmptyErrorStorage + CoprodContains<E, IsContained = typenum::B1>>
+  ContainsError<E> for C
 {
 }
