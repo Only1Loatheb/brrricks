@@ -1,4 +1,4 @@
-use crate::{MaybeSend, MaybeSync};
+use crate::marker::{MaybeSend, MaybeSync};
 pub mod case_entry;
 pub mod entry_flowing_process;
 pub mod form_flowing_process;
@@ -24,10 +24,9 @@ use crate::step::{Final, Form, FormSplitter, Operation, Splitter};
 
 pub(crate) mod sealed {
   use crate::builder::{IntermediateRunResult, IntermediateStartResult, PreviousRunYieldedAt, StepIndex};
-  use crate::error_coproduct::ErrorCoproduct;
+  use crate::marker::{MaybeSend, MaybeSync};
   use crate::param_list::ParamList;
   use crate::step::{BackToken, ProcessMessages};
-  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
   pub trait FlowingProcess: Sized + MaybeSend + MaybeSync {
@@ -36,7 +35,7 @@ pub(crate) mod sealed {
     type Produces: ParamList;
     type Messages: ProcessMessages;
     type EverProduced: ParamList;
-    type Errors: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
+    type Errors: crate::error_coproduct::NonEmptyErrorCoproduct;
 
     fn resume_run(
       &self,

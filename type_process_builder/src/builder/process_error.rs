@@ -1,82 +1,49 @@
 use crate::CNil;
 use crate::builder::StepIndex;
 use crate::error_coproduct::contains::CoprodContains;
-use crate::error_coproduct::sealed::{ErasedError, ErrorStorage, NonEmptyErrorStorage};
-use crate::error_coproduct::{ContainsError, ErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
+use crate::error_coproduct::sealed::ErasedError;
+use crate::error_coproduct::{
+  ContainsError, ErrorCoproduct, NonEmptyErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError,
+};
 use std::error::Error;
 use std::fmt::{self, Debug, Display, Formatter};
+use std::marker::PhantomData;
 
 /// Failed to serialize or deserialize a [`crate::builder::SessionContext`] or
 /// [`crate::builder::FormContext`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SerializationError {
-  WontImplement,
-  NotYetImplemented,
-  SerializeBufferFull,
-  SerializeSeqLengthUnknown,
-  DeserializeUnexpectedEnd,
-  DeserializeBadVarint,
-  DeserializeBadBool,
-  DeserializeBadChar,
-  DeserializeBadUtf8,
-  DeserializeBadOption,
-  DeserializeBadEnum,
-  DeserializeBadEncoding,
-  DeserializeBadCrc,
-  SerdeSerCustom,
-  SerdeDeCustom,
-  CollectStrError,
-  Other(String),
+  /// Serialization failed (for example, output buffer full or unsupported type).
+  Serialize(String),
+  /// Deserialization failed because the input ended unexpectedly.
+  UnexpectedEnd,
+  /// Deserialization failed due to malformed or invalid data.
+  InvalidData(String),
 }
 
-#[cfg_attr(coverage_nightly, coverage(off))]
 impl SerializationError {
   pub(crate) fn from_postcard(err: postcard::Error) -> Self {
     match err {
-      postcard::Error::WontImplement => Self::WontImplement,
-      postcard::Error::NotYetImplemented => Self::NotYetImplemented,
-      postcard::Error::SerializeBufferFull => Self::SerializeBufferFull,
-      postcard::Error::SerializeSeqLengthUnknown => Self::SerializeSeqLengthUnknown,
-      postcard::Error::DeserializeUnexpectedEnd => Self::DeserializeUnexpectedEnd,
-      postcard::Error::DeserializeBadVarint => Self::DeserializeBadVarint,
-      postcard::Error::DeserializeBadBool => Self::DeserializeBadBool,
-      postcard::Error::DeserializeBadChar => Self::DeserializeBadChar,
-      postcard::Error::DeserializeBadUtf8 => Self::DeserializeBadUtf8,
-      postcard::Error::DeserializeBadOption => Self::DeserializeBadOption,
-      postcard::Error::DeserializeBadEnum => Self::DeserializeBadEnum,
-      postcard::Error::DeserializeBadEncoding => Self::DeserializeBadEncoding,
-      postcard::Error::DeserializeBadCrc => Self::DeserializeBadCrc,
-      postcard::Error::SerdeSerCustom => Self::SerdeSerCustom,
-      postcard::Error::SerdeDeCustom => Self::SerdeDeCustom,
-      postcard::Error::CollectStrError => Self::CollectStrError,
-      other => Self::Other(other.to_string()),
+      postcard::Error::DeserializeUnexpectedEnd => Self::UnexpectedEnd,
+      postcard::Error::WontImplement
+      | postcard::Error::NotYetImplemented
+      | postcard::Error::SerializeBufferFull
+      | postcard::Error::SerializeSeqLengthUnknown
+      | postcard::Error::SerdeSerCustom
+      | postcard::Error::CollectStrError => Self::Serialize(err.to_string()),
+      other => Self::InvalidData(other.to_string()),
     }
   }
 }
 
 impl Display for SerializationError {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    let detail = match self {
-      Self::WontImplement => "unsupported feature",
-      Self::NotYetImplemented => "not yet implemented",
-      Self::SerializeBufferFull => "serialize buffer is full",
-      Self::SerializeSeqLengthUnknown => "sequence length must be known",
-      Self::DeserializeUnexpectedEnd => "unexpected end of buffer",
-      Self::DeserializeBadVarint => "bad varint",
-      Self::DeserializeBadBool => "bad bool discriminant",
-      Self::DeserializeBadChar => "invalid unicode char",
-      Self::DeserializeBadUtf8 => "invalid utf-8",
-      Self::DeserializeBadOption => "bad option discriminant",
-      Self::DeserializeBadEnum => "bad enum discriminant",
-      Self::DeserializeBadEncoding => "bad encoding",
-      Self::DeserializeBadCrc => "bad CRC",
-      Self::SerdeSerCustom => "serde serialization error",
-      Self::SerdeDeCustom => "serde deserialization error",
-      Self::CollectStrError => "collect_str error",
-      Self::Other(msg) => msg.as_str(),
-    };
-    write!(f, "failed to serialize or deserialize process state: {detail}")
+    match self {
+      Self::Serialize(msg) => write!(f, "failed to serialize process state: {msg}"),
+      Self::UnexpectedEnd => f.write_str("failed to deserialize process state: unexpected end of input"),
+      Self::InvalidData(msg) => write!(f, "failed to deserialize process state: {msg}"),
+    }
   }
 }
 
@@ -106,54 +73,34 @@ impl StepError for InvalidStepIndexError {
 /// Library-level errors injected by [`crate::step::Entry`] and present in every process.
 pub type LibraryErrors = crate::Coprod![SerializationError, InvalidStepIndexError];
 
-/// Type-erased error returned by process execution, tagged with the compile-time
-/// [`ErrorCoproduct`] `StepErrors` of all possible error types.
-///
-/// Non-empty coproducts store a pointer-sized type-erased error; [`ProcessError<CNil>`] stores
-/// [`core::convert::Infallible`] and is therefore uninhabited and zero-sized.
-pub struct ProcessError<StepErrors: ErrorCoproduct> {
-  inner: <StepErrors as ErrorStorage>::Inner,
+/// Type-erased, pointer-sized error returned by process execution, tagged with the compile-time
+/// [`NonEmptyErrorCoproduct`] `StepErrors` of all possible error types.
+pub struct ProcessError<StepErrors: NonEmptyErrorCoproduct> {
+  inner: ErasedError,
+  _marker: PhantomData<fn() -> StepErrors>,
 }
 
-impl<StepErrors: ErrorCoproduct> Debug for ProcessError<StepErrors> {
+impl<StepErrors: NonEmptyErrorCoproduct> Debug for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    Debug::fmt(<StepErrors as ErrorStorage>::borrow(&self.inner), f)
+    Debug::fmt(&self.inner, f)
   }
 }
 
-impl<StepErrors: ErrorCoproduct> Display for ProcessError<StepErrors> {
+impl<StepErrors: NonEmptyErrorCoproduct> Display for ProcessError<StepErrors> {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-    Display::fmt(<StepErrors as ErrorStorage>::borrow(&self.inner), f)
+    Display::fmt(&self.inner, f)
   }
 }
 
-impl<StepErrors: ErrorCoproduct> Error for ProcessError<StepErrors> {
+impl<StepErrors: NonEmptyErrorCoproduct> Error for ProcessError<StepErrors> {
   fn source(&self) -> Option<&(dyn Error + 'static)> {
-    <StepErrors as ErrorStorage>::borrow(&self.inner).source()
+    self.inner.source()
   }
 }
 
-impl<StepErrors: ErrorCoproduct> ProcessError<StepErrors> {
-  #[inline(always)]
-  pub(crate) fn widen<NextErrors: ErrorCoproduct + NonEmptyErrorStorage>(self) -> ProcessError<NextErrors> {
-    ProcessError { inner: <StepErrors as ErrorStorage>::erase(self.inner) }
-  }
-
-  /// Attempts to borrow this error as concrete type `E`.
-  ///
-  /// Only compiles when `E` is a member of `StepErrors`.
-  #[must_use]
-  pub fn downcast_ref<E: StepError>(&self) -> Option<&E>
-  where
-    StepErrors: ContainsError<E>,
-  {
-    <StepErrors as ErrorStorage>::borrow(&self.inner).downcast_ref::<E>()
-  }
-}
-
-impl<StepErrors: ErrorCoproduct + NonEmptyErrorStorage> ProcessError<StepErrors> {
-  fn from_erased(err: ErasedError) -> Self {
-    Self { inner: err }
+impl<StepErrors: NonEmptyErrorCoproduct> ProcessError<StepErrors> {
+  fn from_erased(inner: ErasedError) -> Self {
+    Self { inner, _marker: PhantomData }
   }
 
   #[inline(always)]
@@ -176,6 +123,22 @@ impl<StepErrors: ErrorCoproduct + NonEmptyErrorStorage> ProcessError<StepErrors>
     err.into_process_error()
   }
 
+  #[inline(always)]
+  pub(crate) fn widen<NextErrors: NonEmptyErrorCoproduct>(self) -> ProcessError<NextErrors> {
+    ProcessError::from_erased(self.inner)
+  }
+
+  /// Attempts to borrow this error as concrete type `E`.
+  ///
+  /// Only compiles when `E` is a member of `StepErrors`.
+  #[must_use]
+  pub fn downcast_ref<E: StepError>(&self) -> Option<&E>
+  where
+    StepErrors: ContainsError<E>,
+  {
+    self.inner.downcast_ref::<E>()
+  }
+
   /// Attempts to take ownership of this error as concrete type `E`, returning `Err(self)` otherwise.
   ///
   /// Only compiles when `E` is a member of `StepErrors`.
@@ -183,14 +146,14 @@ impl<StepErrors: ErrorCoproduct + NonEmptyErrorStorage> ProcessError<StepErrors>
   where
     StepErrors: ContainsError<E>,
   {
-    <StepErrors as ErrorStorage>::erase(self.inner).downcast::<E>().map_err(Self::from_erased)
+    self.inner.downcast::<E>().map_err(Self::from_erased)
   }
 }
 
 impl<Head, Second, Rest> ProcessError<crate::Coproduct<Head, crate::Coproduct<Second, Rest>>>
 where
   Head: StepError,
-  crate::Coproduct<Second, Rest>: ErrorCoproduct + NonEmptyErrorStorage + CoprodContains<Head>,
+  crate::Coproduct<Second, Rest>: NonEmptyErrorCoproduct + CoprodContains<Head>,
   <crate::Coproduct<Second, Rest> as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
 {
   /// Peels off the head error type `Head`, returning `Ok(Head)` if it matches or
@@ -208,38 +171,59 @@ impl<Head: StepError> ProcessError<crate::Coproduct<Head, CNil>> {
   /// makes existing peeling chains fail to compile instead of silently falling into the `Err`
   /// branch.
   pub fn peel_last(self) -> Result<Head, Self> {
-    self.inner.downcast::<Head>().map_err(|inner| Self { inner })
+    self.inner.downcast::<Head>().map_err(Self::from_erased)
   }
 }
 
-pub(crate) trait IntoProcessError<T>: Sized {
-  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>>;
+/// Exhaustively matches a [`ProcessError`] by peeling each variant in order.
+///
+/// Each arm corresponds to one variant in the [`NonEmptyErrorCoproduct`] (in order, ending with
+/// [`crate::builder::SerializationError`] and [`crate::builder::InvalidStepIndexError`]). Adding
+/// or removing an error variant from the process causes a compile-time error.
+#[macro_export]
+macro_rules! match_error {
+  ($err:expr, { $pat:pat => $body:expr $(,)? }) => {
+    match $err.peel_last() {
+      ::core::result::Result::Ok($pat) => $body,
+      ::core::result::Result::Err(rem) => ::core::panic!("unexpected remaining error: {rem}"),
+    }
+  };
+  ($err:expr, { $pat:pat => $body:expr, $($rest:tt)+ }) => {
+    match $err.peel() {
+      ::core::result::Result::Ok($pat) => $body,
+      ::core::result::Result::Err(rem) => $crate::match_error!(rem, { $($rest)+ }),
+    }
+  };
 }
 
-impl<T, E: ErrorCoproduct> IntoProcessError<T> for Result<T, ProcessError<E>> {
+pub(crate) trait IntoProcessError<T>: Sized {
+  fn into_process_err<Next: NonEmptyErrorCoproduct>(self) -> Result<T, ProcessError<Next>>;
+}
+
+impl<T, E: NonEmptyErrorCoproduct> IntoProcessError<T> for Result<T, ProcessError<E>> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: NonEmptyErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::widen)
   }
 }
 
 impl<T, E: ErrorCoproduct> IntoProcessError<T> for Result<T, E> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: NonEmptyErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::from_step_error)
   }
 }
 
 impl<T> IntoProcessError<T> for Result<T, SerializationError> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: NonEmptyErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(ProcessError::from_serialization)
   }
 }
 
 impl<T> IntoProcessError<T> for Result<T, postcard::Error> {
   #[inline(always)]
-  fn into_process_err<Next: ErrorCoproduct + NonEmptyErrorStorage>(self) -> Result<T, ProcessError<Next>> {
+  fn into_process_err<Next: NonEmptyErrorCoproduct>(self) -> Result<T, ProcessError<Next>> {
     self.map_err(|err| ProcessError::from_serialization(SerializationError::from_postcard(err)))
   }
 }
@@ -288,7 +272,7 @@ mod tests {
     let err = result.err();
     assert_eq!(
       err.as_ref().and_then(|err| err.downcast_ref::<SerializationError>()),
-      Some(&SerializationError::DeserializeUnexpectedEnd)
+      Some(&SerializationError::UnexpectedEnd)
     );
   }
 
@@ -304,7 +288,7 @@ mod tests {
   #[test]
   fn test_process_error_unwind_safe() {
     fn assert_unwind<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
-    fn generic<E: crate::error_coproduct::ErrorCoproduct>() {
+    fn generic<E: crate::error_coproduct::NonEmptyErrorCoproduct>() {
       assert_unwind::<ProcessError<E>>();
     }
     generic::<LibraryErrors>();
@@ -313,29 +297,21 @@ mod tests {
 
   #[test]
   fn test_serialization_error_from_postcard_and_display() {
-    let postcard_errors = [
-      postcard::Error::WontImplement,
-      postcard::Error::NotYetImplemented,
-      postcard::Error::SerializeBufferFull,
-      postcard::Error::SerializeSeqLengthUnknown,
-      postcard::Error::DeserializeUnexpectedEnd,
-      postcard::Error::DeserializeBadVarint,
-      postcard::Error::DeserializeBadBool,
-      postcard::Error::DeserializeBadChar,
-      postcard::Error::DeserializeBadUtf8,
-      postcard::Error::DeserializeBadOption,
-      postcard::Error::DeserializeBadEnum,
-      postcard::Error::DeserializeBadEncoding,
-      postcard::Error::DeserializeBadCrc,
-      postcard::Error::SerdeSerCustom,
-      postcard::Error::SerdeDeCustom,
-      postcard::Error::CollectStrError,
-    ];
-    for err in postcard_errors {
-      let ser_err = SerializationError::from_postcard(err);
-      assert!(ser_err.to_string().starts_with("failed to serialize or deserialize process state: "));
-    }
-    let other = SerializationError::Other("custom".to_string());
-    assert_eq!(other.to_string(), "failed to serialize or deserialize process state: custom");
+    assert_eq!(
+      SerializationError::from_postcard(postcard::Error::DeserializeUnexpectedEnd),
+      SerializationError::UnexpectedEnd
+    );
+    assert_eq!(
+      SerializationError::UnexpectedEnd.to_string(),
+      "failed to deserialize process state: unexpected end of input"
+    );
+
+    let ser = SerializationError::from_postcard(postcard::Error::SerializeBufferFull);
+    assert!(matches!(ser, SerializationError::Serialize(_)));
+    assert!(ser.to_string().starts_with("failed to serialize process state: "));
+
+    let de = SerializationError::from_postcard(postcard::Error::DeserializeBadVarint);
+    assert!(matches!(de, SerializationError::InvalidData(_)));
+    assert!(de.to_string().starts_with("failed to deserialize process state: "));
   }
 }

@@ -1,8 +1,8 @@
 use crate::error_coproduct::ErrorCoproduct;
 use crate::frunk::coproduct::Coproduct;
 use crate::frunk::to_ref::ToRef;
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::ParamList;
-use crate::{MaybeSend, MaybeSync};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::future::Future;

@@ -7,11 +7,11 @@ use crate::builder::{
 };
 use crate::error_coproduct::union::CoprodUnion;
 use crate::frunk::coproduct::Coproduct;
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
 use crate::step::BackToken;
 use crate::step::Splitter;
-use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct SplitProcessSplitter<

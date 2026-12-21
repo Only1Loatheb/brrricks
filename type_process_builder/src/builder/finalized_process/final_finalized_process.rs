@@ -6,9 +6,9 @@ use crate::builder::{
   StartRunResult, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::extract::Extract;
 use crate::step::{BackToken, Final, ProcessMessages};
-use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct FinalFinalizedProcess<

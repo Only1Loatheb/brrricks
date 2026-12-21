@@ -5,12 +5,12 @@ use crate::builder::{
   IntermediateStartResult, ParamList, PreviousRunYieldedAt, ProcessError, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
 use crate::param_list::sealed::ParamList as _;
 use crate::step::BackToken;
 use crate::step::{Form, FormWithContext, InputValidation};
-use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct FormFlowingProcess<

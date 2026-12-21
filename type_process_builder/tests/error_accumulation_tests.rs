@@ -194,20 +194,13 @@ async fn test_linear_error_accumulation_and_deduplication() {
   assert_eq!(format!("{err}"), "db error: op_a");
   assert!(err.source().is_none());
 
-  // Exhaustive handling via peel()
-  let db = match err.peel() {
-    Ok(NetworkError(_)) => panic!("unexpected NetworkError"),
-    Err(rem) => match rem.peel() {
-      Ok(db) => db,
-      Err(rem) => match rem.peel() {
-        Ok(ser) => panic!("unexpected SerializationError: {ser}"),
-        Err(rem) => match rem.peel_last() {
-          Ok(idx) => panic!("unexpected InvalidStepIndexError: {idx}"),
-          Err(rem) => panic!("unexpected remaining error: {rem}"),
-        },
-      },
-    },
-  };
+  // Exhaustive handling via match_error!
+  let db = type_process_builder::match_error!(err, {
+    NetworkError(_) => panic!("unexpected NetworkError"),
+    db => db,
+    ser => panic!("unexpected SerializationError: {ser}"),
+    idx => panic!("unexpected InvalidStepIndexError: {idx}"),
+  });
   assert_eq!(db, DbError("op_a"));
 
   // Trigger NetworkError (and check Display, Debug, Error::source(), and downcast)
@@ -482,8 +475,8 @@ async fn test_infallible_process_has_library_errors() {
   let idx = idx_err.peel().unwrap_err().peel_last().unwrap_or_else(|rem| panic!("unexpected remaining error: {rem}"));
   assert_eq!(idx.0, 999);
 
-  let ser_err = type_process_builder::builder::SerializationError::DeserializeUnexpectedEnd;
-  assert!(ser_err.to_string().contains("failed to serialize or deserialize process state"));
+  let ser_err = type_process_builder::builder::SerializationError::UnexpectedEnd;
+  assert!(ser_err.to_string().contains("unexpected end of input"));
   assert!(ser_err.source().is_none());
 }
 
@@ -517,8 +510,8 @@ mod size_asserts {
     HugeError => U3,
   }
 
+  #[cfg(feature = "send")]
   const _: () = assert!(size_of::<ProcessError<Coprod!(NetworkError, OtherError, AnotherError, HugeError)>>() == 8);
+  #[cfg(not(feature = "send"))]
+  const _: () = assert!(size_of::<ProcessError<Coprod!(NetworkError, OtherError, AnotherError, HugeError)>>() == 16);
 }
-
-const _: () = assert!(std::mem::size_of::<ProcessError<CNil>>() == 0);
-const _: () = assert!(std::mem::align_of::<ProcessError<CNil>>() == 1);

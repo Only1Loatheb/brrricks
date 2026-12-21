@@ -5,11 +5,11 @@ pub(crate) mod sealed {
   use crate::builder::{
     IntermediateFinalizedSplitResult, IntermediateFinalizedSplitStartResult, PreviousRunYieldedAt, StepIndex,
   };
-  use crate::error_coproduct::ErrorCoproduct;
+  use crate::error_coproduct::NonEmptyErrorCoproduct;
+  use crate::marker::{MaybeSend, MaybeSync};
   use crate::param_list::ParamList;
   use crate::param_list::concat::Concat;
   use crate::step::{BackToken, ProcessMessages};
-  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
   pub trait FinalizedSplitProcess<SplitterProducesForOtherCases>: Sized + MaybeSend + MaybeSync {
@@ -21,7 +21,7 @@ pub(crate) mod sealed {
     type Messages: ProcessMessages;
     type ProcessBeforeSplitEverProduced: ParamList;
     type EverProduced: ParamList;
-    type Errors: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
+    type Errors: NonEmptyErrorCoproduct;
 
     fn resume_run(
       &self,

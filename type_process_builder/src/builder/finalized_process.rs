@@ -6,10 +6,10 @@ use crate::builder::runnable_process::RunnableProcess;
 
 pub(crate) mod sealed {
   use crate::builder::{PreviousRunYieldedAt, RunResult, StartRunResult, StepIndex};
-  use crate::error_coproduct::ErrorCoproduct;
+  use crate::error_coproduct::NonEmptyErrorCoproduct;
+  use crate::marker::{MaybeSend, MaybeSync};
   use crate::param_list::ParamList;
   use crate::step::{BackToken, ProcessMessages};
-  use crate::{MaybeSend, MaybeSync};
   use std::future::Future;
 
   pub trait FinalizedProcess: Sized + MaybeSend + MaybeSync {
@@ -17,7 +17,7 @@ pub(crate) mod sealed {
     type EntryConsumes: ParamList;
     type Messages: ProcessMessages;
     type EverProduced: ParamList;
-    type Errors: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
+    type Errors: NonEmptyErrorCoproduct;
 
     fn resume_run(
       &self,

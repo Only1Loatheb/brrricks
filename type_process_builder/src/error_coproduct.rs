@@ -1,5 +1,6 @@
 use crate::error_coproduct::contains::CoprodContains;
-use crate::{CNil, Coproduct, MaybeSend, MaybeSync};
+use crate::marker::{MaybeSend, MaybeSync};
+use crate::{CNil, Coproduct};
 use std::error::Error;
 use typenum::{B0, Unsigned};
 
@@ -79,8 +80,7 @@ macro_rules! impl_step_error {
 }
 
 pub(crate) mod sealed {
-  use super::{ErrorCoproduct, StepError};
-  use crate::{CNil, Coproduct, MaybeSend, MaybeSync, MaybeUnwindSafe};
+  use super::{NonEmptyErrorCoproduct, StepError};
   use std::fmt::{self, Debug, Display, Formatter};
 
   pub trait Sealed {}
@@ -149,48 +149,8 @@ pub(crate) mod sealed {
     }
   }
 
-  #[doc(hidden)]
-  pub trait ErrorStorage {
-    type Inner: MaybeSend + MaybeSync + MaybeUnwindSafe + Unpin + 'static;
-
-    fn erase(inner: Self::Inner) -> ErasedError;
-    fn borrow(inner: &Self::Inner) -> &ErasedError;
-  }
-
-  pub trait NonEmptyErrorStorage: ErrorStorage<Inner = ErasedError> {}
-
-  impl<H, T> NonEmptyErrorStorage for Coproduct<H, T> {}
-
-  impl ErrorStorage for CNil {
-    type Inner = core::convert::Infallible;
-
-    #[inline(always)]
-    fn erase(inner: Self::Inner) -> ErasedError {
-      match inner {}
-    }
-
-    #[inline(always)]
-    fn borrow(inner: &Self::Inner) -> &ErasedError {
-      match *inner {}
-    }
-  }
-
-  impl<H, T> ErrorStorage for Coproduct<H, T> {
-    type Inner = ErasedError;
-
-    #[inline(always)]
-    fn erase(inner: Self::Inner) -> ErasedError {
-      inner
-    }
-
-    #[inline(always)]
-    fn borrow(inner: &Self::Inner) -> &ErasedError {
-      inner
-    }
-  }
-
   pub trait ConvertStepError {
-    fn into_process_error<Target: ErrorCoproduct + NonEmptyErrorStorage>(self) -> crate::builder::ProcessError<Target>;
+    fn into_process_error<Target: NonEmptyErrorCoproduct>(self) -> crate::builder::ProcessError<Target>;
   }
 }
 
@@ -203,21 +163,14 @@ pub trait PreventDuplicateErrorUidInCoproduct<Err>: sealed::Sealed {}
 impl<Err> PreventDuplicateErrorUidInCoproduct<Err> for B0 {}
 
 /// Sealed marker trait for a deduplicated [`Coproduct`] of [`StepError`]s (terminated by [`CNil`]).
-pub trait ErrorCoproduct:
-  crate::sealed::Sealed
-  + crate::error_coproduct::sealed::ErrorStorage
-  + sealed::ConvertStepError
-  + MaybeSend
-  + MaybeSync
-  + 'static
-{
-}
+pub trait ErrorCoproduct: crate::sealed::Sealed + sealed::ConvertStepError + MaybeSend + MaybeSync + 'static {}
+
+/// Sealed marker trait for a non-empty [`ErrorCoproduct`] (at least one [`StepError`] variant).
+pub trait NonEmptyErrorCoproduct: ErrorCoproduct {}
 
 impl sealed::ConvertStepError for CNil {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct + sealed::NonEmptyErrorStorage>(
-    self,
-  ) -> crate::builder::ProcessError<Target> {
+  fn into_process_error<Target: NonEmptyErrorCoproduct>(self) -> crate::builder::ProcessError<Target> {
     match self {}
   }
 }
@@ -229,9 +182,7 @@ where
   <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>,
 {
   #[inline(always)]
-  fn into_process_error<Target: ErrorCoproduct + sealed::NonEmptyErrorStorage>(
-    self,
-  ) -> crate::builder::ProcessError<Target> {
+  fn into_process_error<Target: NonEmptyErrorCoproduct>(self) -> crate::builder::ProcessError<Target> {
     match self {
       Coproduct::Inl(h) => crate::builder::ProcessError::from_concrete(h),
       Coproduct::Inr(t) => t.into_process_error(),
@@ -244,10 +195,12 @@ impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> ErrorCoproduc
 {
 }
 
-/// Marker trait proving that [`ErrorCoproduct`] `Self` contains step error `E`.
-pub trait ContainsError<E: StepError>: ErrorCoproduct + sealed::NonEmptyErrorStorage {}
-
-impl<E: StepError, C: ErrorCoproduct + sealed::NonEmptyErrorStorage + CoprodContains<E, IsContained = typenum::B1>>
-  ContainsError<E> for C
+impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> NonEmptyErrorCoproduct for Coproduct<Head, Tail> where
+  <Tail as CoprodContains<Head>>::IsContained: PreventDuplicateErrorUidInCoproduct<Head>
 {
 }
+
+/// Marker trait proving that [`NonEmptyErrorCoproduct`] `Self` contains step error `E`.
+pub trait ContainsError<E: StepError>: NonEmptyErrorCoproduct {}
+
+impl<E: StepError, C: NonEmptyErrorCoproduct + CoprodContains<E, IsContained = typenum::B1>> ContainsError<E> for C {}

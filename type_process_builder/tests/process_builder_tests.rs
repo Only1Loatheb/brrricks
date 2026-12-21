@@ -603,7 +603,7 @@ async fn test_return_error_on_param_missing_from_init_value(
   let run_outcome =
     process.resume_run(&init_value, PreviousRunYieldedAt(StepIndex::MIN), messages[0], None, None::<BackToken>).await;
   assert!(run_outcome.is_err_and(|x| {
-    x.downcast_ref::<SerializationError>().is_some_and(|e| matches!(e, SerializationError::DeserializeUnexpectedEnd))
+    x.downcast_ref::<SerializationError>().is_some_and(|e| matches!(e, SerializationError::UnexpectedEnd))
   }));
 }
 
@@ -637,8 +637,7 @@ async fn test_return_error_on_param_missing_from_context(
         )
         .await;
       assert!(run_outcome.is_err_and(|x| {
-        x.downcast_ref::<SerializationError>()
-          .is_some_and(|e| matches!(e, SerializationError::DeserializeUnexpectedEnd))
+        x.downcast_ref::<SerializationError>().is_some_and(|e| matches!(e, SerializationError::UnexpectedEnd))
       }));
     },
     RunOutcome::YieldBack(_, _, _) => panic!("Unexpected yield back"),

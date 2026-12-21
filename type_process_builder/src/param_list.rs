@@ -1,7 +1,7 @@
 use crate::builder::SerializationError;
 use crate::frunk::hlist::{HCons, HList, HNil};
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::contains::Contains;
-use crate::{MaybeSend, MaybeSync};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use typenum::{B0, Unsigned};
@@ -83,7 +83,7 @@ macro_rules! impl_param_value {
 
 pub(crate) mod sealed {
   use crate::builder::SerializationError;
-  use crate::{MaybeSend, MaybeSync};
+  use crate::marker::{MaybeSend, MaybeSync};
   use serde::Serialize;
   use serde::de::DeserializeOwned;
 

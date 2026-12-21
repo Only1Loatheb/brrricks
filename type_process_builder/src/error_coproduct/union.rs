@@ -1,5 +1,5 @@
 use crate::error_coproduct::contains::CoprodContains;
-use crate::error_coproduct::{ErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
+use crate::error_coproduct::{ErrorCoproduct, NonEmptyErrorCoproduct, PreventDuplicateErrorUidInCoproduct, StepError};
 use crate::{CNil, CoprodInjector, Coproduct};
 use typenum::{B0, B1};
 
@@ -10,7 +10,7 @@ mod sealed {
 }
 
 pub trait IfNotKeepError<Head, Tail, Index>: sealed::Sealed {
-  type Union: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
+  type Union: NonEmptyErrorCoproduct;
 }
 
 impl<Head: StepError, Tail: ErrorCoproduct + CoprodContains<Head>> IfNotKeepError<Head, Tail, ()> for B0
@@ -20,20 +20,17 @@ where
   type Union = Coproduct<Head, Tail>;
 }
 
-impl<
-  Head: StepError,
-  Tail: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage + CoprodInjector<Head, Index>,
-  Index,
-> IfNotKeepError<Head, Tail, Index> for B1
+impl<Head: StepError, Tail: NonEmptyErrorCoproduct + CoprodInjector<Head, Index>, Index>
+  IfNotKeepError<Head, Tail, Index> for B1
 {
   type Union = Tail;
 }
 
 pub trait CoprodUnion<RHS: ErrorCoproduct, Indices>: ErrorCoproduct {
-  type Union: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage;
+  type Union: NonEmptyErrorCoproduct;
 }
 
-impl<RHS: ErrorCoproduct + crate::error_coproduct::sealed::NonEmptyErrorStorage> CoprodUnion<RHS, CNil> for CNil {
+impl<RHS: NonEmptyErrorCoproduct> CoprodUnion<RHS, CNil> for CNil {
   type Union = RHS;
 }
 

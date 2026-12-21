@@ -5,10 +5,10 @@ use crate::builder::{
   RunResult, StartRunOutcome, StartRunResult, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
+use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::concat::Concat;
 use crate::param_list::extract::Extract;
 use crate::step::BackToken;
-use crate::{MaybeSend, MaybeSync};
 use std::marker::PhantomData;
 
 pub struct SubprocessFinalizedProcess<
