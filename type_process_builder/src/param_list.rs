@@ -22,12 +22,12 @@ pub mod union;
 /// Serialized session parameters persisted between process interactions.
 #[must_use]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
-pub struct SessionContext(Vec<u8>);
+pub struct SessionContext(Box<[u8]>);
 
 impl SessionContext {
   /// Wraps raw serialized bytes into a [`SessionContext`].
-  pub const fn from_bytes(bytes: Vec<u8>) -> Self {
-    Self(bytes)
+  pub fn from_bytes(bytes: impl Into<Box<[u8]>>) -> Self {
+    Self(bytes.into())
   }
 
   /// Borrows the underlying serialized bytes.
@@ -39,15 +39,17 @@ impl SessionContext {
   /// Consumes this context and returns the underlying serialized bytes.
   #[must_use]
   pub fn into_bytes(self) -> Vec<u8> {
-    self.0
+    self.0.into_vec()
   }
 }
 
-impl AsRef<[u8]> for SessionContext {
-  #[inline(always)]
-  fn as_ref(&self) -> &[u8] {
-    &self.0
-  }
+pub(crate) fn serialize_to_boxed_slice<T: Serialize + ?Sized>(value: &T) -> Result<Box<[u8]>, postcard::Error> {
+  let size = postcard::serialize_with_flavor::<T, postcard::ser_flavors::Size, usize>(
+    value,
+    postcard::ser_flavors::Size::default(),
+  )?;
+  let buf = postcard::to_extend(value, Vec::with_capacity(size))?;
+  Ok(buf.into_boxed_slice())
 }
 
 /// Use [`typenum::op`] to generate UID if the desired typenum const is missing.
@@ -134,7 +136,7 @@ pub(crate) mod sealed {
 
 pub trait ParamList: sealed::ParamList + HList + Serialize + DeserializeOwned + MaybeSend + MaybeSync {
   fn serialize_param_list(&self) -> Result<SessionContext, SerializationError> {
-    postcard::to_allocvec(self).map(SessionContext::from_bytes).map_err(SerializationError::from_postcard)
+    serialize_to_boxed_slice(self).map(SessionContext).map_err(SerializationError::from_postcard)
   }
 }
 
@@ -148,7 +150,7 @@ impl sealed::ParamList for HNil {
 impl ParamList for HNil {
   #[inline(always)]
   fn serialize_param_list(&self) -> Result<SessionContext, SerializationError> {
-    Ok(SessionContext::from_bytes(Vec::new()))
+    Ok(SessionContext::default())
   }
 }
 

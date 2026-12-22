@@ -102,16 +102,18 @@ where
           Ok(IntermediateRunOutcome::Continue(sub_produces.concat(outer_remainder)))
         },
         IntermediateRunOutcome::Yield(msg, new_sub_ctx, yielded_at, form_ctx) => {
-          // `postcard` encodes `&[u8]` with a LEB128 varint length prefix (7 payload bits/byte),
-          // which is at most ceil(64 / 7) = 10 bytes for a 64-bit `usize`.
           let new_sub_bytes = new_sub_ctx.as_bytes();
+          let prefix_len = postcard::serialize_with_flavor::<_, postcard::ser_flavors::Size, usize>(
+            &new_sub_bytes,
+            postcard::ser_flavors::Size::default(),
+          )
+          .into_process_err()?;
           let mut packed =
-            postcard::to_extend(&new_sub_bytes, Vec::with_capacity(new_sub_bytes.len() + outer_ctx.len() + 10))
-              .into_process_err()?;
+            postcard::to_extend(&new_sub_bytes, Vec::with_capacity(prefix_len + outer_ctx.len())).into_process_err()?;
           packed.extend_from_slice(outer_ctx);
           Ok(IntermediateRunOutcome::Yield(
             msg,
-            crate::param_list::SessionContext::from_bytes(packed),
+            crate::param_list::SessionContext::from_bytes(packed.into_boxed_slice()),
             yielded_at,
             form_ctx,
           ))
@@ -190,10 +192,8 @@ where
         Ok(IntermediateStartOutcome::Continue(sub_produces.concat(outer_remainder)))
       },
       IntermediateStartOutcome::Yield(msg, sub_ctx, yielded_at, form_ctx) => {
-        // 10 bytes max for the `sub_ctx` LEB128 varint length prefix + 6 bytes headroom for small `outer_remainder`s.
         let sub_bytes = sub_ctx.as_bytes();
-        let packed = postcard::to_extend(&sub_bytes, Vec::with_capacity(sub_bytes.len() + 16)).into_process_err()?;
-        let packed = postcard::to_extend(&outer_remainder, packed).into_process_err()?;
+        let packed = crate::param_list::serialize_to_boxed_slice(&(sub_bytes, &outer_remainder)).into_process_err()?;
         Ok(IntermediateStartOutcome::Yield(
           msg,
           crate::param_list::SessionContext::from_bytes(packed),

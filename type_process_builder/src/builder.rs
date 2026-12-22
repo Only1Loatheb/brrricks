@@ -43,12 +43,12 @@ pub(crate) const WILL_BE_RENUMBERED: StepIndex = StepIndex::MAX;
 /// Serialized per-step form state persisted between showing a form and handling its input.
 #[must_use]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
-pub struct FormContext(Vec<u8>);
+pub struct FormContext(Box<[u8]>);
 
 impl FormContext {
   /// Wraps raw serialized bytes into a [`FormContext`].
-  pub const fn from_bytes(bytes: Vec<u8>) -> Self {
-    Self(bytes)
+  pub fn from_bytes(bytes: impl Into<Box<[u8]>>) -> Self {
+    Self(bytes.into())
   }
 
   /// Borrows the underlying serialized bytes.
@@ -60,14 +60,7 @@ impl FormContext {
   /// Consumes this context and returns the underlying serialized bytes.
   #[must_use]
   pub fn into_bytes(self) -> Vec<u8> {
-    self.0
-  }
-}
-
-impl AsRef<[u8]> for FormContext {
-  #[inline(always)]
-  fn as_ref(&self) -> &[u8] {
-    &self.0
+    self.0.into_vec()
   }
 }
 
@@ -346,18 +339,26 @@ pub type RunResult<Messages, StepErrors> = Result<
 
 #[cfg(test)]
 mod tests {
-  use super::{FormContext, SessionContext};
+  use super::{FormContext, RunOutcome, SessionContext, StartRunOutcome};
+  use std::mem::size_of;
 
   #[test]
   fn test_context_newtype_conversions() {
     let session = SessionContext::from_bytes(vec![1, 2, 3]);
     assert_eq!(session.as_bytes(), &[1, 2, 3]);
-    assert_eq!(session.as_ref(), &[1, 2, 3]);
     assert_eq!(session.into_bytes(), vec![1, 2, 3]);
 
     let form = FormContext::from_bytes(vec![4, 5]);
     assert_eq!(form.as_bytes(), &[4, 5]);
-    assert_eq!(form.as_ref(), &[4, 5]);
     assert_eq!(form.into_bytes(), vec![4, 5]);
+
+    assert_eq!(size_of::<SessionContext>(), 2 * size_of::<usize>());
+    assert_eq!(size_of::<FormContext>(), 2 * size_of::<usize>());
+    assert_eq!(size_of::<Option<FormContext>>(), 2 * size_of::<usize>());
+    #[cfg(target_pointer_width = "64")]
+    {
+      assert_eq!(size_of::<StartRunOutcome<String, String>>(), 64);
+      assert_eq!(size_of::<RunOutcome<String, String>>(), 64);
+    }
   }
 }
