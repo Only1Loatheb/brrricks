@@ -13,9 +13,8 @@ use crate::builder::flowing_process::operation_flowing_process::OperationFlowing
 use crate::builder::flowing_process::subprocess_flowing_process::SubprocessFlowingProcess;
 use crate::builder::split_process::split_process_form_splitter::SplitProcessFormSplitter;
 use crate::builder::split_process::split_process_splitter::SplitProcessSplitter;
-use crate::builder::{ProcessMessages, SplitProcess, WILL_BE_RENUMBERED};
+use crate::builder::{FinalizedSplit, FinalizedSplitProcess, ProcessMessages, WILL_BE_RENUMBERED};
 use crate::error_coproduct::union::CoprodUnion;
-use crate::frunk::coproduct::Coproduct;
 use crate::param_list::ParamList;
 use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
@@ -161,36 +160,30 @@ pub trait FlowingProcess: sealed::FlowingProcess {
   }
 
   fn split<
-    Tag: MaybeSend + MaybeSync,
-    SplitterProducesForFirstCase: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
-    SplitterProducesForOtherCases: MaybeSend + MaybeSync,
-    SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
+    SplitterStep: Splitter,
     ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
     ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: SplitterStep,
-  ) -> impl SplitProcess<
-    SplitterProducesForOtherCases,
-    EntryConsumes = Self::EntryConsumes,
-    ProcessBeforeSplitProduces = Self::Produces,
-    SplitterProducesForFirstCase = SplitterProducesForFirstCase,
-    SplitterTagForFirstCase = Tag,
-    Messages = Self::Messages,
-    ProcessBeforeSplitEverProduced = Self::EverProduced,
-    EverProduced = Self::EverProduced,
-    Errors = <SplitterStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+  ) -> FinalizedSplit<
+    impl FinalizedSplitProcess<
+      SplitterStep::Produces,
+      EntryConsumes = Self::EntryConsumes,
+      ProcessBeforeSplitProduces = Self::Produces,
+      Messages = Self::Messages,
+      ProcessBeforeSplitEverProduced = Self::EverProduced,
+      EverProduced = Self::EverProduced,
+      Errors = <SplitterStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+    >,
   >
   where
     SplitterStep::Error: CoprodUnion<Self::Errors, ErrorUnionIndices>,
     for<'a> &'a Self::Produces:
       BorrowJust<'a, SplitterStep::Consumes, ProcessBeforeProducesToSplitterStepConsumesIndices>,
   {
-    SplitProcessSplitter::<
-      Tag,
+    FinalizedSplit(SplitProcessSplitter::<
       Self,
-      SplitterProducesForFirstCase,
-      SplitterProducesForOtherCases,
       SplitterStep,
       ProcessBeforeProducesToSplitterStepConsumesIndices,
       ErrorUnionIndices,
@@ -198,7 +191,7 @@ pub trait FlowingProcess: sealed::FlowingProcess {
       process_before: self,
       splitter: step,
       phantom_data: Default::default(),
-    }
+    })
   }
 
   /// The process execution will call `SplitProcess::continue_run` instead of the individual case
@@ -240,29 +233,23 @@ pub trait FlowingProcess: sealed::FlowingProcess {
   ///   .end(FinalA);
   /// ```
   fn show_split<
-    Tag: MaybeSend + MaybeSync,
-    SplitterProducesForFirstCase: ParamList + Concat<Self::Produces> + Concat<Self::EverProduced>,
-    SplitterProducesForOtherCases: MaybeSend + MaybeSync,
-    SplitterStep: FormSplitter<
-        Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>,
-        Messages = Self::Messages,
-      >,
+    SplitterStep: FormSplitter<Messages = Self::Messages>,
     ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
     ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
     ErrorUnionIndices: MaybeSync + MaybeSend,
   >(
     self,
     step: SplitterStep,
-  ) -> impl SplitProcess<
-    SplitterProducesForOtherCases,
-    EntryConsumes = Self::EntryConsumes,
-    ProcessBeforeSplitProduces = Self::Produces,
-    SplitterProducesForFirstCase = SplitterProducesForFirstCase,
-    SplitterTagForFirstCase = Tag,
-    Messages = Self::Messages,
-    ProcessBeforeSplitEverProduced = Self::EverProduced,
-    EverProduced = Self::EverProduced,
-    Errors = <SplitterStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+  ) -> FinalizedSplit<
+    impl FinalizedSplitProcess<
+      SplitterStep::Produces,
+      EntryConsumes = Self::EntryConsumes,
+      ProcessBeforeSplitProduces = Self::Produces,
+      Messages = Self::Messages,
+      ProcessBeforeSplitEverProduced = Self::EverProduced,
+      EverProduced = Self::EverProduced,
+      Errors = <SplitterStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+    >,
   >
   where
     SplitterStep::Error: CoprodUnion<Self::Errors, ErrorUnionIndices>,
@@ -271,11 +258,8 @@ pub trait FlowingProcess: sealed::FlowingProcess {
     for<'a> &'a Self::Produces:
       BorrowJust<'a, SplitterStep::ValidateInputConsumes, ProcessBeforeProducesToValidateInputConsumesIndices>,
   {
-    SplitProcessFormSplitter::<
-      Tag,
+    FinalizedSplit(SplitProcessFormSplitter::<
       Self,
-      SplitterProducesForFirstCase,
-      SplitterProducesForOtherCases,
       SplitterStep,
       ProcessBeforeProducesToCreateFormConsumesIndices,
       ProcessBeforeProducesToValidateInputConsumesIndices,
@@ -285,7 +269,7 @@ pub trait FlowingProcess: sealed::FlowingProcess {
       splitter: step,
       step_index: WILL_BE_RENUMBERED,
       phantom_data: Default::default(),
-    }
+    })
   }
 
   fn end<

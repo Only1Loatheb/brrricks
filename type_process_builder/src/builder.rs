@@ -22,7 +22,6 @@ pub use flowing_split_process::FlowingSplitProcess;
 pub(crate) use process_error::IntoProcessError;
 pub use process_error::{InvalidStepIndexError, LibraryErrors, ProcessError, SerializationError};
 pub use runnable_process::RunnableProcess;
-pub use split_process::SplitProcess;
 
 pub type StepIndex = i32;
 

@@ -1,5 +1,4 @@
 pub mod finalized_case_of_flowing_split_process;
-pub mod first_case_of_flowing_split_process;
 pub mod flowing_case_of_finalized_split_process;
 pub mod flowing_case_of_flowing_split_process;
 
@@ -27,7 +26,6 @@ pub(crate) mod sealed {
   };
   use crate::marker::{MaybeSend, MaybeSync};
   use crate::param_list::ParamList;
-  use crate::param_list::concat::Concat;
   use crate::step::{BackToken, ProcessMessages};
   use std::future::Future;
 
@@ -35,7 +33,6 @@ pub(crate) mod sealed {
     // Please specify all associated types at the impl FlowingSplitProcess side for inference to work.
     type EntryConsumes: ParamList;
     type ProcessBeforeSplitProduces: ParamList;
-    type SplitterProducesForThisCase: ParamList + Concat<Self::ProcessBeforeSplitProduces>;
     type EveryFlowingCaseProduces: ParamList; // already includes ProcessBeforeSplitProduces;
     type Messages: ProcessMessages;
     type ProcessBeforeSplitEverProduced: ParamList;
@@ -120,7 +117,6 @@ impl<P> FlowingSplit<P> {
       SplitterProducesForOtherCases,
       EntryConsumes = P::EntryConsumes,
       ProcessBeforeSplitProduces = P::ProcessBeforeSplitProduces,
-      SplitterProducesForThisCase = SplitterProducesForNextCase,
       EveryFlowingCaseProduces = P::EveryFlowingCaseProduces,
       Messages = P::Messages,
       ProcessBeforeSplitEverProduced = P::ProcessBeforeSplitEverProduced,
@@ -170,7 +166,6 @@ impl<P> FlowingSplit<P> {
       SplitterProducesForOtherCases,
       EntryConsumes = P::EntryConsumes,
       ProcessBeforeSplitProduces = P::ProcessBeforeSplitProduces,
-      SplitterProducesForThisCase = SplitterProducesForNextCase,
       EveryFlowingCaseProduces = <P::EveryFlowingCaseProduces as Intersect<NextCase::Produces>>::Intersection,
       Messages = P::Messages,
       ProcessBeforeSplitEverProduced = P::ProcessBeforeSplitEverProduced,

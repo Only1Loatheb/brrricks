@@ -1,25 +1,19 @@
 use crate::builder::IntoProcessError;
-use crate::builder::split_process::sealed;
+use crate::builder::finalized_split_process::sealed;
 use crate::builder::{
   FlowingProcess, IntermediateFinalizedSplitOutcome, IntermediateFinalizedSplitResult,
   IntermediateFinalizedSplitStartOutcome, IntermediateFinalizedSplitStartResult, IntermediateRunOutcome,
-  IntermediateStartOutcome, ParamList, PreviousRunYieldedAt, StepIndex,
+  IntermediateStartOutcome, PreviousRunYieldedAt, StepIndex,
 };
 use crate::error_coproduct::union::CoprodUnion;
-use crate::frunk::coproduct::Coproduct;
 use crate::marker::{MaybeSend, MaybeSync};
 use crate::param_list::borrow_just::BorrowJust;
-use crate::param_list::concat::Concat;
-use crate::step::BackToken;
-use crate::step::Splitter;
+use crate::step::{BackToken, Splitter};
 use std::marker::PhantomData;
 
 pub struct SplitProcessSplitter<
-  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
-  SplitterProducesForFirstCase: ParamList,
-  SplitterProducesForOtherCases,
-  SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
+  SplitterStep: Splitter,
   ProcessBeforeProducesToSplitterStepConsumesIndices,
   ErrorUnionIndices,
 > {
@@ -29,19 +23,13 @@ pub struct SplitProcessSplitter<
 }
 
 impl<
-  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
-  SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
-  SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
+  SplitterStep: Splitter,
   ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
   ErrorUnionIndices: MaybeSync + MaybeSend,
-> sealed::SplitProcess<SplitterProducesForOtherCases>
+> sealed::FinalizedSplitProcess<SplitterStep::Produces>
   for SplitProcessSplitter<
-    Tag,
     ProcessBefore,
-    SplitterProducesForFirstCase,
-    SplitterProducesForOtherCases,
     SplitterStep,
     ProcessBeforeProducesToSplitterStepConsumesIndices,
     ErrorUnionIndices,
@@ -53,11 +41,9 @@ where
 {
   type EntryConsumes = ProcessBefore::EntryConsumes;
   type ProcessBeforeSplitProduces = ProcessBefore::Produces;
-  type SplitterProducesForFirstCase = SplitterProducesForFirstCase;
-  type SplitterTagForFirstCase = Tag;
   type Messages = ProcessBefore::Messages;
   type ProcessBeforeSplitEverProduced = ProcessBefore::EverProduced;
-  type EverProduced = ProcessBefore::EverProduced; // SplitterProducesForFirstCase is included in first case produces when handling first case
+  type EverProduced = ProcessBefore::EverProduced;
   type Errors = <SplitterStep::Error as CoprodUnion<ProcessBefore::Errors, ErrorUnionIndices>>::Union;
 
   async fn resume_run(
@@ -69,7 +55,7 @@ where
     back_token: Option<BackToken>,
   ) -> IntermediateFinalizedSplitResult<
     Self::ProcessBeforeSplitProduces,
-    Coproduct<Self::SplitterProducesForFirstCase, SplitterProducesForOtherCases>,
+    SplitterStep::Produces,
     Self::Messages,
     Self::Errors,
   > {
@@ -90,13 +76,13 @@ where
     }
   }
 
-  async fn run_from_entry(
+  async fn run_split_from_entry(
     &self,
     entry_consumes: Self::EntryConsumes,
     back_token: Option<BackToken>,
   ) -> IntermediateFinalizedSplitStartResult<
     Self::ProcessBeforeSplitProduces,
-    Coproduct<Self::SplitterProducesForFirstCase, SplitterProducesForOtherCases>,
+    SplitterStep::Produces,
     Self::Messages,
     Self::Errors,
   > {
@@ -118,19 +104,13 @@ where
 }
 
 impl<
-  Tag: MaybeSend + MaybeSync,
   ProcessBefore: FlowingProcess,
-  SplitterProducesForFirstCase: ParamList + Concat<ProcessBefore::Produces> + Concat<ProcessBefore::EverProduced>,
-  SplitterProducesForOtherCases: MaybeSend + MaybeSync,
-  SplitterStep: Splitter<Produces = Coproduct<(Tag, SplitterProducesForFirstCase), SplitterProducesForOtherCases>>,
+  SplitterStep: Splitter,
   ProcessBeforeProducesToSplitterStepConsumesIndices: MaybeSync + MaybeSend,
   ErrorUnionIndices: MaybeSync + MaybeSend,
 >
   SplitProcessSplitter<
-    Tag,
     ProcessBefore,
-    SplitterProducesForFirstCase,
-    SplitterProducesForOtherCases,
     SplitterStep,
     ProcessBeforeProducesToSplitterStepConsumesIndices,
     ErrorUnionIndices,
@@ -145,13 +125,12 @@ where
     process_before_split_produced: ProcessBefore::Produces,
   ) -> IntermediateFinalizedSplitStartResult<
     ProcessBefore::Produces,
-    Coproduct<SplitterProducesForFirstCase, SplitterProducesForOtherCases>,
+    SplitterStep::Produces,
     ProcessBefore::Messages,
-    <Self as sealed::SplitProcess<SplitterProducesForOtherCases>>::Errors,
+    <Self as sealed::FinalizedSplitProcess<SplitterStep::Produces>>::Errors,
   > {
     let splitter_step_consumes = (&process_before_split_produced).borrow_just();
-    let splitter_produces_to_other_cases =
-      self.splitter.handle(splitter_step_consumes).await.into_process_err()?.untag_head();
+    let splitter_produces_to_other_cases = self.splitter.handle(splitter_step_consumes).await.into_process_err()?;
     Ok(IntermediateFinalizedSplitStartOutcome::GoToCase {
       process_before_split_produced,
       splitter_produces_to_other_cases,

@@ -1,7 +1,7 @@
 #![allow(clippy::unused_async_trait_impl)]
 use std::error::Error;
 use type_process_builder::builder::{
-  FinalizedProcess, FlowingProcess, PreviousRunYieldedAt, ProcessError, RunOutcome, SplitProcess, StepIndex,
+  FinalizedProcess, FlowingProcess, PreviousRunYieldedAt, ProcessError, RunOutcome, StepIndex,
 };
 use type_process_builder::step::{
   BackToken, Final, Form, FormSplitter, FormWithContext, InputValidation, Operation, OperationOutcome, ProcessMessages,

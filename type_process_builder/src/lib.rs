@@ -7,8 +7,8 @@
 //! - [`builder::FlowingProcess::then`] / [`builder::FlowingProcess::show`] append [`step::Operation`]
 //!   and interactive [`step::Form`] steps.
 //! - [`builder::FlowingProcess::split`] / [`builder::FlowingProcess::show_split`] branch into a
-//!   [`builder::SplitProcess`], whose cases are handled via [`builder::FinalizedSplit`] and
-//!   [`builder::FlowingSplit`].
+//!   [`builder::FinalizedSplit`], whose remaining cases are handled via [`builder::FinalizedSplit`]
+//!   and [`builder::FlowingSplit`].
 //! - [`builder::FlowingProcess::end`] / [`builder::FlowingProcess::then_end`] terminate the flow
 //!   into a [`builder::FinalizedProcess`], which builds into a [`builder::RunnableProcess`].
 //!

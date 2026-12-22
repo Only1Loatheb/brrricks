@@ -1,4 +1,3 @@
-pub mod first_case_of_finalized_split_process;
 pub mod next_case_of_finalized_split_process;
 
 use crate::builder::case_entry::{CaseEntry, case_entry};
@@ -25,7 +24,6 @@ pub(crate) mod sealed {
   use crate::error_coproduct::NonEmptyErrorCoproduct;
   use crate::marker::{MaybeSend, MaybeSync};
   use crate::param_list::ParamList;
-  use crate::param_list::concat::Concat;
   use crate::step::{BackToken, ProcessMessages};
   use std::future::Future;
 
@@ -33,8 +31,6 @@ pub(crate) mod sealed {
     // Please specify all associated types at the impl FinalizedSplitProcess side for inference to work.
     type EntryConsumes: ParamList;
     type ProcessBeforeSplitProduces: ParamList;
-    type SplitterProducesForThisCase: ParamList + Concat<Self::ProcessBeforeSplitProduces>;
-    type SplitterTagForThisCase: MaybeSend + MaybeSync;
     type Messages: ProcessMessages;
     type ProcessBeforeSplitEverProduced: ParamList;
     type EverProduced: ParamList;
@@ -116,8 +112,6 @@ impl<P> FinalizedSplit<P> {
       SplitterProducesForOtherCases,
       EntryConsumes = P::EntryConsumes,
       ProcessBeforeSplitProduces = P::ProcessBeforeSplitProduces,
-      SplitterProducesForThisCase = SplitterProducesForNextCase,
-      SplitterTagForThisCase = NextTag,
       Messages = P::Messages,
       ProcessBeforeSplitEverProduced = P::ProcessBeforeSplitEverProduced,
       EverProduced = <NextCase::EverProduced as Union<P::EverProduced>>::Union,
@@ -165,7 +159,6 @@ impl<P> FinalizedSplit<P> {
       SplitterProducesForOtherCases,
       EntryConsumes = P::EntryConsumes,
       ProcessBeforeSplitProduces = P::ProcessBeforeSplitProduces,
-      SplitterProducesForThisCase = SplitterProducesForNextCase,
       EveryFlowingCaseProduces = NextCase::Produces,
       Messages = P::Messages,
       ProcessBeforeSplitEverProduced = P::ProcessBeforeSplitEverProduced,
