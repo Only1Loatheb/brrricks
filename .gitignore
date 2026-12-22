@@ -1,6 +1,5 @@
 /target
-/Cargo.lock
-*/Cargo.lock
+Cargo.lock
 /.idea
 /.zed/*
 !.zed/tasks.json
