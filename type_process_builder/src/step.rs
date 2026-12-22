@@ -62,7 +62,7 @@ impl BackToken {
 
 #[must_use]
 #[derive(Debug, PartialEq, Eq)]
-pub enum InputValidation<Produced, Messages: ProcessMessages, FormContext: Serialize> {
+pub enum InputValidation<Produced, Messages: ProcessMessages, FormContext> {
   Successful(Produced),
   Retry(Messages::FormMessage, FormContext),
   Finish(Messages::FinalMessage),
