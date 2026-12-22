@@ -10,7 +10,6 @@ use type_process_builder::step::{
 use type_process_builder::{CNil, Coprod, Coproduct, HNil, ToRef, impl_step_error};
 use typenum::{U0, U1, U2};
 
-#[derive(Debug, PartialEq, Eq)]
 struct Messages;
 impl ProcessMessages for Messages {
   type FormMessage = String;
@@ -466,7 +465,7 @@ async fn test_infallible_process_has_library_errors() {
   }
 
   let process = entry::<HNil, Messages>().end(InfallibleFinal).build("infallible", 0);
-  let res: Result<RunOutcome<Messages>, ProcessError<type_process_builder::builder::LibraryErrors>> =
+  let res: type_process_builder::builder::RunResult<Messages, type_process_builder::builder::LibraryErrors> =
     process.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await;
   assert_eq!(res.unwrap(), RunOutcome::Finish("ok".into()));
 

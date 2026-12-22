@@ -299,18 +299,23 @@ pub(crate) mod sealed {
 /// Outcome of a [`RunnableProcess::start_run`] call.
 #[must_use]
 #[derive(Debug, PartialEq, Eq)]
-pub enum StartRunOutcome<Messages: ProcessMessages> {
+pub enum StartRunOutcome<FormMessage, FinalMessage> {
   /// Process paused at a form step; persist the returned context/step and present the form message.
-  Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+  Yield(FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
   /// Process completed with a final message.
-  Finish(Messages::FinalMessage),
+  Finish(FinalMessage),
 }
 
-pub type StartRunResult<Messages, StepErrors> = Result<StartRunOutcome<Messages>, ProcessError<StepErrors>>;
+pub type StartRunResult<Messages, StepErrors> = Result<
+  StartRunOutcome<<Messages as ProcessMessages>::FormMessage, <Messages as ProcessMessages>::FinalMessage>,
+  ProcessError<StepErrors>,
+>;
 
-impl<Messages: ProcessMessages> From<StartRunOutcome<Messages>> for RunOutcome<Messages> {
+impl<FormMessage, FinalMessage> From<StartRunOutcome<FormMessage, FinalMessage>>
+  for RunOutcome<FormMessage, FinalMessage>
+{
   #[inline(always)]
-  fn from(outcome: StartRunOutcome<Messages>) -> Self {
+  fn from(outcome: StartRunOutcome<FormMessage, FinalMessage>) -> Self {
     match outcome {
       StartRunOutcome::Yield(a, b, c, d) => Self::Yield(a, b, c, d),
       StartRunOutcome::Finish(a) => Self::Finish(a),
@@ -321,20 +326,23 @@ impl<Messages: ProcessMessages> From<StartRunOutcome<Messages>> for RunOutcome<M
 /// Outcome of a single [`RunnableProcess::resume_run`] call.
 #[must_use]
 #[derive(Debug, PartialEq, Eq)]
-pub enum RunOutcome<Messages: ProcessMessages> {
+pub enum RunOutcome<FormMessage, FinalMessage> {
   /// Process paused at a new form step; persist the returned context/step and present the form message.
-  Yield(Messages::FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
+  Yield(FormMessage, SessionContext, CurrentRunYieldedAt, FormContext),
   /// Process paused after navigating back to an already-visited form step whose [`SessionContext`] is unchanged.
-  YieldBack(Messages::FormMessage, CurrentRunYieldedAt, FormContext),
+  YieldBack(FormMessage, CurrentRunYieldedAt, FormContext),
   /// Process completed with a final message.
-  Finish(Messages::FinalMessage),
+  Finish(FinalMessage),
   /// User input was rejected by the current form step; re-prompt with the updated [`FormContext`].
-  RetryUserInput(Messages::FormMessage, FormContext),
+  RetryUserInput(FormMessage, FormContext),
   /// User requested navigating back to the previous form step.
   Back,
 }
 
-pub type RunResult<Messages, StepErrors> = Result<RunOutcome<Messages>, ProcessError<StepErrors>>;
+pub type RunResult<Messages, StepErrors> = Result<
+  RunOutcome<<Messages as ProcessMessages>::FormMessage, <Messages as ProcessMessages>::FinalMessage>,
+  ProcessError<StepErrors>,
+>;
 
 #[cfg(test)]
 mod tests {
