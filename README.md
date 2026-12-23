@@ -1,5 +1,9 @@
 # Brrricks
 
+![Regions Coverage](https://img.shields.io/badge/regions_coverage-86%25-green)
+![Functions Coverage](https://img.shields.io/badge/functions_coverage-100%25-brightgreen)
+![Lines Coverage](https://img.shields.io/badge/lines_coverage-94%25-brightgreen)
+
 Type-safe process modelling library
 
 ## Core concepts
