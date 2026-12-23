@@ -6,7 +6,11 @@ exclude_re = [
     # both `<` (`split_process_before`) and `<=` (`this_case` -> `Subprocess`) return `Err(ProcessError::InvalidStepIndex)`.
     "replace < with <= in <impl .* for .*CaseOf.*SplitProcess<.*>>::resume_run",
 
-    # Equivalent mutants: Default::default() for unit types produces the exact same value.
-    "replace <impl .* for HNil>::.* with Default::default\\(\\)",
+    # Equivalent mutants: Default::default() for unit types / SessionContext produces the exact same value.
+    "replace <impl .* for HNil>::.* with (Ok\\()?Default::default\\(\\)\\)?",
     "replace <impl Extract<HNil, HNil> for Source>::extract -> HNil with Default::default\\(\\)",
+
+    # Compiled only under `--no-default-features` (`not(feature = "send")`), which is tested separately
+    # via `--no-default-features` checks and `examples/wasm_http_example`.
+    "error_coproduct\\.rs:(124|129):.*sealed::ErasedError::(downcast|downcast_ref)",
 ]
