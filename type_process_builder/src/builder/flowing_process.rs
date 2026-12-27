@@ -7,6 +7,7 @@ pub mod subprocess_flowing_process;
 
 use crate::builder::finalized_process::FinalizedProcess;
 use crate::builder::finalized_process::final_finalized_process::FinalFinalizedProcess;
+use crate::builder::finalized_process::final_form_finalized_process::FinalFormFinalizedProcess;
 use crate::builder::finalized_process::subprocess_finalized_process::SubprocessFinalizedProcess;
 use crate::builder::flowing_process::form_flowing_process::FormFlowingProcess;
 use crate::builder::flowing_process::operation_flowing_process::OperationFlowingProcess;
@@ -19,7 +20,7 @@ use crate::param_list::ParamList;
 use crate::param_list::borrow_just::BorrowJust;
 use crate::param_list::concat::Concat;
 use crate::param_list::extract::Extract;
-use crate::step::{Final, Form, FormSplitter, Operation, Splitter};
+use crate::step::{Final, FinalForm, Form, FormSplitter, Operation, Splitter};
 
 pub(crate) mod sealed {
   use crate::builder::{IntermediateRunResult, IntermediateStartResult, PreviousRunYieldedAt, StepIndex};
@@ -290,6 +291,34 @@ pub trait FlowingProcess: sealed::FlowingProcess {
     Self::Produces: Extract<FinalStep::Consumes, ProcessBeforeProducesToLastStepConsumesIndices>,
   {
     FinalFinalizedProcess { process_before: self, final_step: step, phantom_data: Default::default() }
+  }
+
+  fn show_end<
+    FinalFormStep: FinalForm<Messages = Self::Messages>,
+    ProcessBeforeProducesToCreateFormConsumesIndices: MaybeSync + MaybeSend,
+    ProcessBeforeProducesToValidateInputConsumesIndices: MaybeSync + MaybeSend,
+    ErrorUnionIndices: MaybeSync + MaybeSend,
+  >(
+    self,
+    step: FinalFormStep,
+  ) -> impl FinalizedProcess<
+    EntryConsumes = Self::EntryConsumes,
+    Messages = Self::Messages,
+    EverProduced = Self::EverProduced,
+    Errors = <FinalFormStep::Error as CoprodUnion<Self::Errors, ErrorUnionIndices>>::Union,
+  >
+  where
+    FinalFormStep::Error: CoprodUnion<Self::Errors, ErrorUnionIndices>,
+    for<'a> &'a Self::Produces:
+      BorrowJust<'a, FinalFormStep::CreateFormConsumes, ProcessBeforeProducesToCreateFormConsumesIndices>,
+    Self::Produces: Extract<FinalFormStep::ValidateInputConsumes, ProcessBeforeProducesToValidateInputConsumesIndices>,
+  {
+    FinalFormFinalizedProcess {
+      process_before: self,
+      final_form_step: step,
+      step_index: WILL_BE_RENUMBERED,
+      phantom_data: Default::default(),
+    }
   }
 
   fn then_end<

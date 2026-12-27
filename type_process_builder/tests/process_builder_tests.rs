@@ -3607,6 +3607,186 @@ async fn test_resume_run_yield_back_direct() {
   ));
 }
 
+struct ConfirmFinalForm;
+impl type_process_builder::step::FinalForm for ConfirmFinalForm {
+  type CreateFormConsumes = HList![EntryParam];
+  type ValidateInputConsumes = HList![Case1Param];
+  type Context = u32;
+  type Messages = Messages;
+  type Error = CNil;
+
+  async fn create_form(
+    &self,
+    consumes: <Self::CreateFormConsumes as ToRef<'_>>::Ref,
+    back_token: Option<BackToken>,
+  ) -> Result<FormWithContext<String, Self::Context>, Self::Error> {
+    let type_process_builder::hlist_pat!(entry_param) = consumes;
+    let suffix = if back_token.is_some() { " (0=back)" } else { "" };
+    Ok(FormWithContext(format!("Confirm {}{suffix}", entry_param.2.0), 42))
+  }
+
+  async fn handle_input(
+    &self,
+    consumes: Self::ValidateInputConsumes,
+    user_input: &str,
+    _form_context: Self::Context,
+    back_token: Option<BackToken>,
+  ) -> Result<type_process_builder::step::FinalInputValidation<Self::Messages, Self::Context>, Self::Error> {
+    let type_process_builder::hlist_pat!(_case1) = consumes;
+    Ok(match (user_input, back_token) {
+      ("0", Some(token)) => type_process_builder::step::FinalInputValidation::Back(token),
+      ("yes", _) => type_process_builder::step::FinalInputValidation::Finish("Confirmed: ok".into()),
+      _ => type_process_builder::step::FinalInputValidation::Retry("Type yes to confirm".into(), 43),
+    })
+  }
+}
+
+#[tokio::test]
+async fn test_show_end_retry_back_and_finish() {
+  let process = ExtractMsisdnOperatorAndShortcodeString
+    .then(ProduceOnlyCase1Param)
+    .show(OneInputRetryForm)
+    .show_end(ConfirmFinalForm)
+    .build("", 0);
+
+  let messages = vec![
+    "*123#",
+    "This will be discarded",
+    "10",
+    "This will be accepted",
+    "20",
+    "Confirm *123# (0=back)",
+    "0",
+    "This will be discarded",
+    "10",
+    "This will be accepted",
+    "20",
+    "Confirm *123# (0=back)",
+    "no",
+    "Type yes to confirm",
+    "yes",
+    "Confirmed: ok",
+  ];
+  test_process_messages(&process, messages).await;
+
+  // Direct YieldBack on FinalForm (form_context = None) and invalid step index
+  let entry_params = hlist!(EntryParam(Msisdn(2_340_000_000_000), Operator::MTN, ShortcodeString("*123#".to_string())));
+  let direct_process =
+    ExtractMsisdnOperatorAndShortcodeString.then(ProduceOnlyCase1Param).show_end(ConfirmFinalForm).build("", 0);
+  let StartRunOutcome::Yield(msg, ctx, yielded_at, _form_ctx) =
+    direct_process.start_run(entry_params, None).await.unwrap()
+  else {
+    panic!("expected Yield at FinalForm");
+  };
+  assert_eq!(msg, "Confirm *123#");
+
+  let RunOutcome::YieldBack(back_msg, back_yielded_at, back_form_ctx) =
+    direct_process.resume_run(&ctx, PreviousRunYieldedAt(yielded_at.0), "", None, None).await.unwrap()
+  else {
+    panic!("expected YieldBack at FinalForm");
+  };
+  assert_eq!(back_msg, "Confirm *123#");
+  assert_eq!(back_yielded_at, yielded_at);
+
+  let RunOutcome::Finish(final_msg) = direct_process
+    .resume_run(&ctx, PreviousRunYieldedAt(back_yielded_at.0), "yes", Some(&back_form_ctx), None)
+    .await
+    .unwrap()
+  else {
+    panic!("expected Finish");
+  };
+  assert_eq!(final_msg, "Confirmed: ok");
+
+  let Err(err) = direct_process.resume_run(&ctx, PreviousRunYieldedAt(999), "", None, None).await else {
+    panic!("expected invalid step index error");
+  };
+  assert!(err.to_string().contains("invalid step index: 999"));
+
+  // Corrupted SessionContext / FormContext triggers deserialization errors
+  let bad_ctx = SessionContext::from_bytes(vec![]);
+  assert!(
+    direct_process
+      .resume_run(&bad_ctx, PreviousRunYieldedAt(back_yielded_at.0), "yes", Some(&back_form_ctx), None)
+      .await
+      .is_err()
+  );
+  assert!(direct_process.resume_run(&bad_ctx, PreviousRunYieldedAt(back_yielded_at.0), "", None, None).await.is_err());
+  let bad_form_ctx = FormContext::from_bytes(vec![]);
+  assert!(
+    direct_process
+      .resume_run(&ctx, PreviousRunYieldedAt(back_yielded_at.0), "yes", Some(&bad_form_ctx), None)
+      .await
+      .is_err()
+  );
+}
+
+#[tokio::test]
+async fn test_show_end_in_split_case_end() {
+  let process = ExtractMsisdnOperatorAndShortcodeString
+    .show(ChooseCaseForm)
+    .split(SplitByTwoCaseOption)
+    .case_end(Case1, |x| x.then(ProduceOnlyCase1Param).show_end(ConfirmFinalForm))
+    .case_end(Case2, |x| x.end(FinalNoConsumes))
+    .build("", 0);
+
+  let messages = vec!["*123#", "Choose a case", "1", "Confirm *123# (0=back)", "yes", "Confirmed: ok"];
+  test_process_messages(&process, messages).await;
+}
+
+#[tokio::test]
+async fn test_show_end_before_outcomes() {
+  let make_entry =
+    || hlist!(EntryParam(Msisdn(2_340_000_000_000), Operator::MTN, ShortcodeString("*123#".to_string())));
+
+  // run_from_entry -> IntermediateStartOutcome::Finish
+  let p_start_finish = ExtractMsisdnOperatorAndShortcodeString
+    .then(ProduceOnlyCase1Param)
+    .then(FinishEarlyOperation)
+    .show_end(ConfirmFinalForm)
+    .build("", 0);
+  assert_eq!(
+    p_start_finish.start_run(make_entry(), None).await.unwrap(),
+    StartRunOutcome::Finish("Operation finished".into())
+  );
+
+  // run_from_entry -> IntermediateStartOutcome::Yield, then resume_run -> IntermediateRunOutcome::Finish
+  let p_form_finish = ExtractMsisdnOperatorAndShortcodeString
+    .then(ProduceOnlyCase1Param)
+    .show(FinishEarlyForm)
+    .show_end(ConfirmFinalForm)
+    .build("", 0);
+  let StartRunOutcome::Yield(msg, ctx, y, fctx) = p_form_finish.start_run(make_entry(), None).await.unwrap() else {
+    panic!("expected Yield at FinishEarlyForm");
+  };
+  assert_eq!(msg, "Finish early form");
+  assert_eq!(
+    p_form_finish.resume_run(&ctx, PreviousRunYieldedAt(y.0), "x", Some(&fctx), None).await.unwrap(),
+    RunOutcome::Finish("Form finished".into())
+  );
+
+  // resume_run -> IntermediateRunOutcome::Back from a preceding Form
+  let p_before_back = ExtractMsisdnOperatorAndShortcodeString
+    .show(BackTokenInspectionForm1)
+    .show(BackTokenInspectionForm2)
+    .show_end(ConfirmFinalForm)
+    .build("", 0);
+  let messages = vec![
+    "*123#",
+    "Form1 back=false",
+    "next",
+    "Form2 back=true",
+    "0",
+    "Form1 back=true",
+    "next",
+    "Form2 back=true",
+    "next",
+    "Confirm *123# (0=back)",
+    "yes",
+    "Confirmed: ok",
+  ];
+  test_process_messages(&p_before_back, messages).await;
+}
+
 #[cfg(test)]
 async fn test_process_messages(
   process: &RunnableProcess<impl FinalizedProcess<Messages = Messages>>,

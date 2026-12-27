@@ -9,8 +9,10 @@
 //! - [`builder::FlowingProcess::split`] / [`builder::FlowingProcess::show_split`] branch into a
 //!   [`builder::FinalizedSplit`], whose remaining cases are handled via [`builder::FinalizedSplit`]
 //!   and [`builder::FlowingSplit`].
-//! - [`builder::FlowingProcess::end`] / [`builder::FlowingProcess::then_end`] terminate the flow
-//!   into a [`builder::FinalizedProcess`], which builds into a [`builder::RunnableProcess`].
+//! - [`builder::FlowingProcess::end`] / [`builder::FlowingProcess::show_end`] /
+//!   [`builder::FlowingProcess::then_end`] terminate the flow (via [`step::Final`],
+//!   [`step::FinalForm`], or a finalised sub-process) into a [`builder::FinalizedProcess`], which
+//!   builds into a [`builder::RunnableProcess`].
 //!
 //! # Error Handling
 //!

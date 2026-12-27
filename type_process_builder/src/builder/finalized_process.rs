@@ -1,4 +1,5 @@
 pub mod final_finalized_process;
+pub mod final_form_finalized_process;
 pub mod subprocess_finalized_process;
 
 use crate::builder::StepIndex;

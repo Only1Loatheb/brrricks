@@ -9,7 +9,7 @@ Type-safe process modelling library
 ## Core concepts
 
 **Step** is a unit of execution. Each step belongs to one of the
-[following archetypes](type_process_builder/src/step.rs): `Entry`, `Operation`, `Form`, `Splitter`, `FormSplitter`, or `Final`.
+[following archetypes](https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/src/step.rs): `Entry`, `Operation`, `Form`, `Splitter`, `FormSplitter`, `Final`, or `FinalForm`.
 
 **Process** is a composition of steps with a defined execution order, including conditional branches and early termination paths.
 
@@ -299,7 +299,7 @@ Start a session with `PreviousRunYieldedAt(StepIndex::MIN)` and serialized `Entr
 - `RunOutcome::Back`: pop the previous step's saved `(session_ctx, yielded_at, form_ctx, back_token)` and call `resume_run` again.
 - `RunOutcome::Finish(msg)`: display `msg` and close the session.
 
-See [demo/main.rs](type_process_builder/examples/demo/main.rs) for a minimal CLI loop, or [qrios_api_process_runner](examples/qrios_api_process_runner/src/lib.rs) and [qrios_api_axum_server](examples/qrios_api_axum_server/src/lib.rs) for an HTTP + session-store implementation of the interaction flow shown above.
+See [demo/main.rs](https://github.com/Only1Loatheb/brrricks/blob/master/type_process_builder/examples/demo/main.rs) for a minimal CLI loop, or [qrios_api_process_runner](https://github.com/Only1Loatheb/brrricks/blob/master/examples/qrios_api_process_runner/src/lib.rs) and [qrios_api_axum_server](https://github.com/Only1Loatheb/brrricks/blob/master/examples/qrios_api_axum_server/src/lib.rs) for an HTTP + session-store implementation of the interaction flow shown above.
 
 ## Process builder states
 
@@ -332,7 +332,7 @@ flowchart TD
     end
     FinalizedProcess(FinalizedProcess) -- " build() " --> RunnableProcess(RunnableProcess)
     Start -- " entry() " --> FlowingProcess(FlowingProcess)
-    FlowingProcess -- " end(Final)<br>then_end(FinalizedProcess) " --> FinalizedProcess
+    FlowingProcess -- " end(Final)<br>show_end(FinalForm)<br>then_end(FinalizedProcess) " --> FinalizedProcess
     FlowingProcess -- " split(Splitter)<br>show_split(FormSplitter) " --> FinalizedSplit
     Loop:::noEdge
     Loop(" then(Operation)<br>show(Form)<br>then_via(FlowingProcess) ") --- FlowingProcess

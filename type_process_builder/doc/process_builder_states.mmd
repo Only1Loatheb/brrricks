@@ -26,7 +26,7 @@ flowchart TD
     end
     FinalizedProcess(FinalizedProcess) -- " build() " --> RunnableProcess(RunnableProcess)
     Start -- " entry() " --> FlowingProcess(FlowingProcess)
-    FlowingProcess -- " end(Final)<br>then_end(FinalizedProcess) " --> FinalizedProcess
+    FlowingProcess -- " end(Final)<br>show_end(FinalForm)<br>then_end(FinalizedProcess) " --> FinalizedProcess
     FlowingProcess -- " split(Splitter)<br>show_split(FormSplitter) " --> FinalizedSplit
     Loop:::noEdge
     Loop(" then(Operation)<br>show(Form)<br>then_via(FlowingProcess) ") --- FlowingProcess

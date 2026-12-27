@@ -4,8 +4,8 @@ use type_process_builder::builder::{
   FinalizedProcess, FlowingProcess, PreviousRunYieldedAt, ProcessError, RunOutcome, StepIndex,
 };
 use type_process_builder::step::{
-  BackToken, Final, Form, FormSplitter, FormWithContext, InputValidation, Operation, OperationOutcome, ProcessMessages,
-  Splitter, entry,
+  BackToken, Final, FinalForm, FinalInputValidation, Form, FormSplitter, FormWithContext, InputValidation, Operation,
+  OperationOutcome, ProcessMessages, Splitter, entry,
 };
 use type_process_builder::{CNil, Coprod, Coproduct, HNil, ToRef, impl_step_error};
 use typenum::{U0, U1, U2};
@@ -449,6 +449,139 @@ async fn test_then_end_error_accumulation() {
     .build("p", 0);
   let err = p_sub.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await.unwrap_err();
   assert!(err.downcast_ref::<NetworkError>().is_some());
+}
+
+struct FailFinalForm {
+  fail_create: bool,
+  fail_input: bool,
+}
+impl FinalForm for FailFinalForm {
+  type CreateFormConsumes = HNil;
+  type ValidateInputConsumes = HNil;
+  type Context = ();
+  type Messages = Messages;
+  // Intentionally repeats DbError (deduplicated via CoprodUnion) and adds ValidationError
+  type Error = Coprod![ValidationError, DbError];
+
+  async fn create_form(
+    &self,
+    _: <Self::CreateFormConsumes as ToRef<'_>>::Ref,
+    _: Option<BackToken>,
+  ) -> Result<FormWithContext<String, ()>, Self::Error> {
+    if self.fail_create {
+      Err(Coproduct::inject(DbError("final_form_create")))
+    } else {
+      Ok(FormWithContext("final_prompt".into(), ()))
+    }
+  }
+
+  async fn handle_input(
+    &self,
+    _: Self::ValidateInputConsumes,
+    _: &str,
+    (): (),
+    _: Option<BackToken>,
+  ) -> Result<FinalInputValidation<Messages, ()>, Self::Error> {
+    if self.fail_input {
+      Err(Coproduct::inject(ValidationError))
+    } else {
+      Ok(FinalInputValidation::Finish("done".into()))
+    }
+  }
+}
+
+struct FailSerializeCtx(bool);
+impl serde::Serialize for FailSerializeCtx {
+  fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    if self.0 { Err(serde::ser::Error::custom("ctx serialize failed")) } else { serializer.serialize_u8(0) }
+  }
+}
+impl<'de> serde::Deserialize<'de> for FailSerializeCtx {
+  fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    let _ = u8::deserialize(deserializer)?;
+    Ok(Self(false))
+  }
+}
+
+struct FailSerializeFinalForm(bool);
+impl FinalForm for FailSerializeFinalForm {
+  type CreateFormConsumes = HNil;
+  type ValidateInputConsumes = HNil;
+  type Context = FailSerializeCtx;
+  type Messages = Messages;
+  type Error = CNil;
+
+  async fn create_form(
+    &self,
+    _: <Self::CreateFormConsumes as ToRef<'_>>::Ref,
+    _: Option<BackToken>,
+  ) -> Result<FormWithContext<String, Self::Context>, Self::Error> {
+    Ok(FormWithContext("prompt".into(), FailSerializeCtx(self.0)))
+  }
+
+  async fn handle_input(
+    &self,
+    _: Self::ValidateInputConsumes,
+    _: &str,
+    _: Self::Context,
+    _: Option<BackToken>,
+  ) -> Result<FinalInputValidation<Messages, Self::Context>, Self::Error> {
+    Ok(FinalInputValidation::Retry("retry".into(), FailSerializeCtx(true)))
+  }
+}
+
+#[tokio::test]
+async fn test_show_end_error_accumulation() {
+  // Preceding operation fails (both resume_run and start_run)
+  let p_before = entry::<HNil, Messages>()
+    .then(FailOpA(true))
+    .show_end(FailFinalForm { fail_create: false, fail_input: false })
+    .build("p", 0);
+  let err = p_before.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await.unwrap_err();
+  assert_eq!(err.downcast_ref::<DbError>(), Some(&DbError("op_a")));
+  let start_err = p_before.start_run(HNil, None).await.unwrap_err();
+  assert_eq!(start_err.downcast_ref::<DbError>(), Some(&DbError("op_a")));
+
+  // FinalForm::create_form fails (DbError deduplicated with FailOpA) on forward and YieldBack paths
+  let p_create = entry::<HNil, Messages>()
+    .then(FailOpA(false))
+    .show_end(FailFinalForm { fail_create: true, fail_input: false })
+    .build("p", 0);
+  let err = p_create.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await.unwrap_err();
+  assert_eq!(err.downcast_ref::<DbError>(), Some(&DbError("final_form_create")));
+
+  // FinalForm::handle_input fails (ValidationError merged)
+  let p_input = entry::<HNil, Messages>()
+    .then(FailOpA(false))
+    .show_end(FailFinalForm { fail_create: false, fail_input: true })
+    .build("p", 0);
+  let RunOutcome::Yield(_, ctx, y, fctx) =
+    p_input.resume_run(&empty_ctx(), PreviousRunYieldedAt(StepIndex::MIN), "", None, None).await.unwrap()
+  else {
+    panic!("expected yield");
+  };
+  let back_err = p_create.resume_run(&empty_ctx(), PreviousRunYieldedAt(y.0), "", None, None).await.unwrap_err();
+  assert_eq!(back_err.downcast_ref::<DbError>(), Some(&DbError("final_form_create")));
+  let err = p_input.resume_run(&ctx, PreviousRunYieldedAt(y.0), "hi", Some(&fctx), None).await.unwrap_err();
+  assert_eq!(err.downcast_ref::<ValidationError>(), Some(&ValidationError));
+
+  // Verify deduplicated error coproduct type via exhaustive peel
+  let _: Result<ValidationError, _> = err.peel();
+
+  // FinalForm context serialization failure surfaces as SerializationError
+  let p_ser_create = entry::<HNil, Messages>().show_end(FailSerializeFinalForm(true)).build("p", 0);
+  let ser_err = p_ser_create.start_run(HNil, None).await.unwrap_err();
+  assert!(ser_err.downcast_ref::<type_process_builder::builder::SerializationError>().is_some());
+
+  let p_ser_retry = entry::<HNil, Messages>().show_end(FailSerializeFinalForm(false)).build("p", 0);
+  let type_process_builder::builder::StartRunOutcome::Yield(_, ctx, y, fctx) =
+    p_ser_retry.start_run(HNil, None).await.unwrap()
+  else {
+    panic!("expected yield");
+  };
+  let ser_retry_err =
+    p_ser_retry.resume_run(&ctx, PreviousRunYieldedAt(y.0), "x", Some(&fctx), None).await.unwrap_err();
+  assert!(ser_retry_err.downcast_ref::<type_process_builder::builder::SerializationError>().is_some());
 }
 
 #[tokio::test]

@@ -153,3 +153,33 @@ pub trait Final: MaybeSend + MaybeSync {
     consumes: Self::Consumes,
   ) -> impl Future<Output = Result<Self::FinalMessage, Self::Error>> + MaybeSend;
 }
+
+#[must_use]
+#[derive(Debug, PartialEq, Eq)]
+pub enum FinalInputValidation<Messages: ProcessMessages, FormContext> {
+  Retry(Messages::FormMessage, FormContext),
+  Finish(Messages::FinalMessage),
+  Back(BackToken),
+}
+
+pub trait FinalForm: MaybeSend + MaybeSync {
+  type CreateFormConsumes: ParamList + for<'a> ToRef<'a>;
+  type ValidateInputConsumes: ParamList;
+  type Context: Serialize + DeserializeOwned;
+  type Messages: ProcessMessages;
+  type Error: ErrorCoproduct;
+  fn create_form(
+    &self,
+    consumes: <Self::CreateFormConsumes as ToRef<'_>>::Ref,
+    back_token: Option<BackToken>,
+  ) -> impl Future<
+    Output = Result<FormWithContext<<Self::Messages as ProcessMessages>::FormMessage, Self::Context>, Self::Error>,
+  > + MaybeSend;
+  fn handle_input(
+    &self,
+    consumes: Self::ValidateInputConsumes,
+    user_input: &str,
+    form_context: Self::Context,
+    back_token: Option<BackToken>,
+  ) -> impl Future<Output = Result<FinalInputValidation<Self::Messages, Self::Context>, Self::Error>> + MaybeSend;
+}
